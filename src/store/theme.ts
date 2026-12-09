@@ -10,10 +10,13 @@ import { createJSONStorage, persist } from "zustand/middleware";
 export type ThemePref = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
-const META_COLORS: Record<ResolvedTheme, string> = {
-    light: "#ffffff",
-    dark: "#0d121b",
-};
+// browser UI colour per theme; desktop dark uses the black range (see index.css)
+const metaColor = (theme: ResolvedTheme) =>
+    theme === "light"
+        ? "#ffffff"
+        : typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches
+            ? "#0a0a0a"
+            : "#0d121b";
 
 const systemTheme = (): ResolvedTheme =>
     typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
@@ -37,14 +40,14 @@ export const applyTheme = (pref: ThemePref) => {
     if (metas.length === 0) {
         const meta = document.createElement("meta");
         meta.name = "theme-color";
-        meta.content = META_COLORS[resolveTheme(pref)];
+        meta.content = metaColor(resolveTheme(pref));
         document.head.appendChild(meta);
         return;
     }
     metas.forEach((meta) => {
         meta.content = pref === "system"
-            ? META_COLORS[meta.media.includes("dark") ? "dark" : meta.media ? "light" : systemTheme()]
-            : META_COLORS[pref];
+            ? metaColor(meta.media.includes("dark") ? "dark" : meta.media ? "light" : systemTheme())
+            : metaColor(pref);
     });
 };
 

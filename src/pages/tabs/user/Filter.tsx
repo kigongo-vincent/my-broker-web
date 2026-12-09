@@ -772,7 +772,7 @@ const Filter = ({ embedded, onApplied }: FilterProps = {}) => {
 
                         {!embedded && <div className="min-h-20"></div>}
 
-                        <div className={`flex gap-2 mt-2 p-4 backdrop-blur-md border-t border-text/10 ${embedded ? "sticky bottom-0 z-10 -mx-5 bg-paper/90 px-5" : "fixed z-50 bottom-0 w-full left-0"}`}>
+                        <div className={`flex gap-2 mt-2 p-4 backdrop-blur-md border-t border-text/10 ${embedded ? "sticky bottom-0 z-10 -mx-5 bg-elevated/95 px-5" : "fixed z-50 bottom-0 w-full left-0"}`}>
                             <button className="btn rounded-full bg-pale flex-1" onClick={handleReset}>
                                 reset
                             </button>

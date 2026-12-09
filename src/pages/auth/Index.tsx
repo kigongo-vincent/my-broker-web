@@ -120,7 +120,7 @@ const Index = () => {
         <AuthShell>
             <div className="w-full text-center">
                 <h2 className="text-3xl font-semibold tracking-tight">Welcome</h2>
-                <p className="mt-2 text-white/75">Sign in or create an account to continue</p>
+                <p className="mt-2 text-text/75">Sign in or create an account to continue</p>
             </div>
 
             <div className="mt-4 flex w-full flex-col gap-3">
@@ -134,10 +134,10 @@ const Index = () => {
                 </button>
             </div>
 
-            <div className="flex w-full items-center gap-3 text-xs uppercase tracking-wider text-white/50">
-                <span className="h-px flex-1 bg-white/20" />
+            <div className="flex w-full items-center gap-3 text-xs uppercase tracking-wider text-text/50">
+                <span className="h-px flex-1 bg-text/20" />
                 or
-                <span className="h-px flex-1 bg-white/20" />
+                <span className="h-px flex-1 bg-text/20" />
             </div>
 
             <button onClick={() => navigate("/tabs/user")} className={glassLink}>
@@ -145,16 +145,16 @@ const Index = () => {
             </button>
 
             {googleError && (
-                <p role="alert" className="w-full rounded-xl bg-red-500/20 px-4 py-3 text-center text-sm text-white">
+                <p role="alert" className="w-full rounded-xl bg-red-500/20 px-4 py-3 text-center text-sm text-text">
                     {googleError}
                 </p>
             )}
 
-            <p className="mt-2 text-center text-xs leading-relaxed text-white/55">
+            <p className="mt-2 text-center text-xs leading-relaxed text-text/55">
                 By continuing you agree to our{" "}
-                <button onClick={() => navigate("/terms")} className="underline underline-offset-2 hover:text-white">Terms</button>
+                <button onClick={() => navigate("/terms")} className="underline underline-offset-2 hover:text-text">Terms</button>
                 {" "}and{" "}
-                <button onClick={() => navigate("/privacy-policy")} className="underline underline-offset-2 hover:text-white">Privacy policy</button>.
+                <button onClick={() => navigate("/privacy-policy")} className="underline underline-offset-2 hover:text-text">Privacy policy</button>.
             </p>
 
             {/* desktop: shown while the Google window is open */}
@@ -176,7 +176,7 @@ const Index = () => {
                             </p>
                             <div className="mt-2 flex w-full gap-3">
                                 <button onClick={cancelGoogle} className="btn flex-1 rounded-full bg-pale">Cancel</button>
-                                <button onClick={reopenPopup} className="btn flex-1 rounded-full bg-primary text-white">Show window</button>
+                                <button onClick={reopenPopup} className="btn flex-1 rounded-full bg-primary text-text">Show window</button>
                             </div>
                         </>
                     )}

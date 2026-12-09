@@ -48,7 +48,7 @@ const SidebarLink = (t: LinkI) => {
             <span className="flex h-6 w-6 items-center justify-center">{t.icon}</span>
             <span className="hidden lg:inline">{t.label}</span>
             {showBadge && (
-                <span className="absolute left-7 top-1.5 lg:static lg:ml-auto min-w-5 h-5 px-1.5 rounded-full bg-danger text-white text-xs font-medium flex items-center justify-center">
+                <span data-round className="absolute left-7 top-1.5 lg:static lg:ml-auto min-w-5 h-5 px-1.5 rounded-full bg-danger text-white text-xs font-medium flex items-center justify-center">
                     {typeof badge === "number" && badge > 99 ? "99+" : badge}
                 </span>
             )}

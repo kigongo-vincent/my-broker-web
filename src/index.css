@@ -308,11 +308,14 @@ button:active {
 /* Inside .glass-scope the theme colours become white-on-glass, so shared
    components (phone input, pin pad) read correctly over the photo in
    light and dark mode. Portalled modals are outside and keep the theme. */
-.glass-scope {
-  --color-text: #ffffff;
-  --color-pale: rgba(255, 255, 255, 0.12);
-  --color-paper: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+/* desktop only: phones keep the normal theme on the auth screens */
+@media (min-width: 768px) {
+  .glass-scope {
+    --color-text: #ffffff;
+    --color-pale: rgba(255, 255, 255, 0.12);
+    --color-paper: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+  }
 }
 
 .liquid-glass {
@@ -443,7 +446,8 @@ button:active {
     --radius-4xl: 4px;
   }
 
-  .rounded-full:not([data-avatar]):not(img):not(video):not(.animate-spin),
+  /* exceptions stay round: avatars, counts / badges / dots (data-round), images, spinners */
+  .rounded-full:not([data-avatar]):not([data-round]):not(img):not(video):not(.animate-spin),
   .liquid-glass {
     border-radius: 4px;
   }
@@ -500,4 +504,75 @@ button:active {
 
 :root[data-theme="dark"] .chat-wallpaper::before {
   background-color: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+/* Desktop: lighter button labels (phones unchanged). Unlayered, so it wins
+   over per-button font-medium / font-semibold; text inside a button with its
+   own weight (e.g. a chat name) keeps it. */
+@media (min-width: 768px) {
+  button,
+  .btn,
+  [role="button"],
+  [role="tab"] {
+    font-weight: 400;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop-only dark theme: neutral black range (phones keep the navy  */
+/* dark theme). Covers the OS setting and the theme toggle. Primary    */
+/* and danger stay the same so accents keep their contrast.            */
+/* ------------------------------------------------------------------ */
+@media (min-width: 768px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-dark: #000000;
+    --color-paper: #0a0a0a;
+    --color-pale: #141414;
+    --color-elevated: #1c1c1e;
+    /* softer than white: easy on the eyes against black */
+    --color-text: #c9c9cc;
+    /* the brand brown, a touch deeper so it does not glare on black */
+    --color-primary: #c9a27a;
+  }
+}
+
+@media (min-width: 768px) {
+  :root[data-theme="dark"] {
+    --color-dark: #000000;
+    --color-paper: #0a0a0a;
+    --color-pale: #141414;
+    --color-elevated: #1c1c1e;
+    /* softer than white: easy on the eyes against black */
+    --color-text: #c9c9cc;
+    /* the brand brown, a touch deeper so it does not glare on black */
+    --color-primary: #c9a27a;
+  }
+}
+
+/* Desktop dark: text on the brown accent is near-black (white on this brown
+   is ~2:1 and hard to read), and photos / videos are dimmed slightly so
+   they do not glare on the dark page. Blurred loading placeholders keep
+   their own filter. Phones unchanged. */
+@media (min-width: 768px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .bg-primary.text-white,
+  :root:not([data-theme="light"]) .bg-primary .text-white {
+    color: #141414;
+  }
+
+  :root:not([data-theme="light"]) img:not([class*="blur"]),
+  :root:not([data-theme="light"]) video {
+    filter: brightness(0.85);
+  }
+}
+
+@media (min-width: 768px) {
+  :root[data-theme="dark"] .bg-primary.text-white,
+  :root[data-theme="dark"] .bg-primary .text-white {
+    color: #141414;
+  }
+
+  :root[data-theme="dark"] img:not([class*="blur"]),
+  :root[data-theme="dark"] video {
+    filter: brightness(0.85);
+  }
 }

@@ -17,6 +17,7 @@ import PrivacyPolicy from "../pages/auth/PrivacyPolicy"
 import ChatFilter from "../components/base/ChatFilter"
 import Privacy from "../pages/tabs/user/Privacy"
 import SettingsPane from "../components/pages/settings/SettingsPane"
+import Permissions from "../pages/tabs/user/Permissions"
 
 
 const Index = () => {
@@ -47,6 +48,7 @@ const Index = () => {
                         <Route path="/verification" element={<SettingsPane title="ID verification"><Verify /></SettingsPane>} />
                         <Route path="/phone" element={<SettingsPane title="Change phone number"><PhoneChange /></SettingsPane>} />
                         <Route path="/privacy" element={<SettingsPane title="Privacy"><Privacy /></SettingsPane>} />
+                        <Route path="/permissions" element={<SettingsPane title="App permissions"><Permissions /></SettingsPane>} />
                     </>
                 </>
                 <Route path="/*" Component={NotFound} />

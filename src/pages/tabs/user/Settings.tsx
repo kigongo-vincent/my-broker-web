@@ -7,6 +7,8 @@ import { Link } from "react-router"
 import Sheet from "../../../components/base/Sheet"
 import SettingsPane, { SETTINGS_ITEMS } from "../../../components/pages/settings/SettingsPane"
 import { useIsDesktop } from "../../../hooks/media"
+import { useInstallItem } from "../../../hooks/installItem"
+import { Download1Solid, Shield2CheckSolid } from "@lineiconshq/free-icons"
 
 
 export interface SettingComponentI extends BaseI {
@@ -37,6 +39,7 @@ const SettingComponent = (s: SettingComponentI) => {
 const Settings = () => {
 
     const [showLogoutModal, setShowlogoutModal] = useState(false)
+    const installItem = useInstallItem()
 
     const settings: SettingComponentI[] = useMemo(() => [
         // {
@@ -82,6 +85,21 @@ const Settings = () => {
             path: "/privacy"
         },
         {
+            ID: 7,
+            icon: <Lineicons size={25} icon={Shield2CheckSolid} />,
+            title: "App permissions",
+            caption: "Camera and location access",
+            path: "/permissions"
+        },
+        {
+            ID: 8,
+            icon: <Lineicons size={25} icon={Download1Solid} />,
+            title: installItem.title,
+            caption: installItem.caption,
+            path: "",
+            onPress: installItem.onPress
+        },
+        {
             ID: 6,
             icon: <Lineicons size={25} icon={PowerButtonSolid} />,
             title: "Logout",
@@ -91,7 +109,8 @@ const Settings = () => {
 
         },
 
-    ], [])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    ], [installItem.caption, installItem.installed])
 
     const { logout } = useUserStore()
     const isDesktop = useIsDesktop()
@@ -121,6 +140,8 @@ const Settings = () => {
         <div className="">
             <div className="h-24 md:hidden"></div>
             <FlexRender className="gap-2  bg-pale py-6 rounded-xl" items={settings} render={(item, index) => <SettingComponent {...item} key={index} />} />
+
+            {installItem.sheet}
 
             {/* logout  */}
             <Sheet open={showLogoutModal} onDismiss={() => setShowlogoutModal(false)}>

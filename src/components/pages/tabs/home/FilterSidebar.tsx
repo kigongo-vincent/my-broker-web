@@ -59,7 +59,7 @@ const FilterSidebar = () => {
                         animate={{ x: 0 }}
                         exit={{ x: "100%" }}
                         transition={{ duration: 0.28, ease }}
-                        className="fixed inset-y-0 right-0 z-[96] flex w-[26rem] max-w-[90vw] flex-col bg-paper"
+                        className="fixed inset-y-0 right-0 z-[96] flex w-[26rem] max-w-[90vw] flex-col bg-elevated"
                     >
                         <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between border-b border-text/10 px-5">
                             <p className="text-lg font-semibold">Filters</p>

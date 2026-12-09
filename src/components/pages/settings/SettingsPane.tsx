@@ -1,7 +1,8 @@
 import { ReactNode, useState } from "react"
 import { NavLink, useNavigate } from "react-router"
 import Lineicons from "@lineiconshq/react-lineicons"
-import { BadgeDecagramPercentSolid, Locked2Solid, PhoneSolid, PowerButtonSolid, TargetUserSolid } from "@lineiconshq/free-icons"
+import { BadgeDecagramPercentSolid, Download1Solid, Locked2Solid, PhoneSolid, PowerButtonSolid, Shield2CheckSolid, TargetUserSolid } from "@lineiconshq/free-icons"
+import { useInstallItem } from "../../../hooks/installItem"
 import { ChevronRightIcon } from "@heroicons/react/20/solid"
 import { UserI, useUserStore } from "../../../store/auth"
 import { useIsDesktop } from "../../../hooks/media"
@@ -22,6 +23,7 @@ export const SETTINGS_ITEMS = [
     { path: "/verification", icon: BadgeDecagramPercentSolid, title: "ID verification", caption: "Earn a verification badge" },
     { path: "/phone", icon: PhoneSolid, title: "Change phone number", caption: "Move your account to another number" },
     { path: "/privacy", icon: Locked2Solid, title: "Privacy", caption: "Choose what people can see about you" },
+    { path: "/permissions", icon: Shield2CheckSolid, title: "App permissions", caption: "Camera and location access" },
 ]
 
 const SettingsNav = () => {
@@ -29,6 +31,7 @@ const SettingsNav = () => {
     const u = user as UserI
     const navigate = useNavigate()
     const [confirmLogout, setConfirmLogout] = useState(false)
+    const installItem = useInstallItem()
 
     return (
         <aside className="flex w-[22rem] shrink-0 flex-col gap-2 overflow-y-auto border-r border-text/10 p-4 xl:w-[26rem]">
@@ -61,6 +64,22 @@ const SettingsNav = () => {
                     )}
                 </NavLink>
             ))}
+
+            {/* install the app (PWA) */}
+            <button
+                onClick={installItem.onPress}
+                disabled={installItem.installed}
+                className="flex items-center gap-4 rounded-xl px-3 py-3 text-left transition-colors hover:bg-pale disabled:hover:bg-transparent"
+            >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pale text-text/70">
+                    <Lineicons icon={Download1Solid} size={20} />
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{installItem.title}</span>
+                    <span className="block truncate text-sm text-text/60">{installItem.caption}</span>
+                </span>
+            </button>
+            {installItem.sheet}
 
             <button onClick={() => setConfirmLogout(true)} className="mt-2 flex items-center gap-4 rounded-xl px-3 py-3 text-left text-danger transition-colors hover:bg-danger/5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/10">

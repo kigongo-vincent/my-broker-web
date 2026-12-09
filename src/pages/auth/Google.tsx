@@ -70,7 +70,7 @@ const Google = () => {
                 <div className="scale-150"><GoogleMark /></div>
             </div>
             <h2 className="text-2xl font-semibold tracking-tight">{handedOff ? "You're signed in" : "Signing in with Google"}</h2>
-            <p className="text-center text-white/75" role="status">
+            <p className="text-center text-text/75" role="status">
                 {handedOff && "You can close this window and return to My Broker."}
                 {!handedOff && isPending && "Google sign-in in progress..."}
                 {isError && "Something went wrong, please try again."}

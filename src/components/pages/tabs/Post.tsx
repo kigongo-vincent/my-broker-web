@@ -199,12 +199,17 @@ export interface Props extends UserI {
     u?: Partial<UserI>
 }
 
+const MIN_REAL_DATE = Date.UTC(2015, 0, 1)
+
 const formatPostedTime = (date?: string) => {
     if (!date) return ""
     const timestamp = new Date(date).getTime()
-    if (!Number.isFinite(timestamp)) return ""
+    // missing dates arrive as the zero time (year 1); anything before the app
+    // existed is not a real post date, so show nothing rather than "2,027 years ago"
+    if (!Number.isFinite(timestamp) || timestamp < MIN_REAL_DATE) return ""
 
-    const seconds = Math.round((timestamp - Date.now()) / 1000)
+    // a slightly-ahead server/device clock should read as "just now", not "in 2 minutes"
+    const seconds = Math.min(0, Math.round((timestamp - Date.now()) / 1000))
     const intervals: [Intl.RelativeTimeFormatUnit, number][] = [
         ["year", 60 * 60 * 24 * 365],
         ["month", 60 * 60 * 24 * 30],
@@ -738,6 +743,7 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
                         {mediaAssets.map((_, index) => (
                             <span
                                 key={index}
+                                data-round
                                 className={`h-1.5 rounded-full transition-all ${index === activeIndex ? "w-4 bg-white" : "w-1.5 bg-white/50"
                                     }`}
                             />

@@ -92,34 +92,33 @@ export const PostSkeleton = () => {
     )
 }
 
-export const ChatSkeleton = () => {
-
+export const ChatSkeleton = ({ embedded }: { embedded?: boolean } = {}) => {
+    // [side, width] of each placeholder bubble, like a real conversation
+    const bubbles: [("l" | "r"), string][] = [["l", "w-2/5"], ["r", "w-1/3"], ["l", "w-1/2"], ["r", "w-1/4"], ["l", "w-1/3"]]
     return (
-        <div className="flex flex-col items-center  h-screen">
-            <div className="h-20 md:h-[var(--header-h)] fixed top-0 left-0 w-full flex items-center border-b border-text/10" >
-                <div className="flex items-center  px-4 gap-3">
-                    <div data-avatar className="h-14 w-14 animate-pulse rounded-full bg-text/10" />
-                    <div className="flex-1 space-y-2  w-3/5 h-6">
-                        <div className="h-4 w-2/5 animate-pulse rounded-full bg-text/10" />
-                        <div className="h-3 w-3/4 animate-pulse rounded-full bg-text/10" />
-                    </div>
-                </div>
-
-            </div>
-
-            <div className="p-4 w-full">
-                <div className="h-20 w-1/3 mt-20 animate-pulse rounded-xl bg-text/10 " />
-                <div className="h-20 w-2/5 mt-2 animate-pulse rounded-xl bg-text/10 " />
-            </div>
-
-            <div className="shrink-0 flex  fixed bottom-0  left-0 items-center px-4 pb-5 pt-2 gap-2 w-full">
-                <div className="h-16 w-full animate-pulse bg-text/10 flex justify-end items-center rounded-full">
-                    <div className="h-10 w-10 animate-pulse rounded-full bg-text/10 mr-4" />
+        <div className={`flex flex-col overflow-hidden bg-paper ${embedded ? "h-full" : "h-[100dvh]"}`}>
+            {/* header: avatar + name, same height as the room header */}
+            <div className="flex h-20 shrink-0 items-center gap-3 border-b border-text/10 px-6 md:h-[var(--header-h)]">
+                <div data-avatar className="h-11 w-11 animate-pulse rounded-full bg-text/10" />
+                <div className="space-y-2">
+                    <div className="h-4 w-32 animate-pulse rounded-full bg-text/10" />
+                    <div className="h-3 w-20 animate-pulse rounded-full bg-text/10" />
                 </div>
             </div>
 
+            {/* messages */}
+            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+                {bubbles.map(([side, w], i) => (
+                    <div key={i} className={`h-14 animate-pulse rounded-2xl bg-text/10 ${w} ${side === "r" ? "self-end rounded-br-md" : "self-start rounded-bl-md"}`} />
+                ))}
+            </div>
 
+            {/* composer */}
+            <div className="shrink-0 px-4 pb-5 pt-2">
+                <div className="flex h-12 w-full animate-pulse items-center justify-end rounded-full bg-text/10 pr-2">
+                    <div data-avatar className="h-9 w-9 rounded-full bg-text/10" />
+                </div>
+            </div>
         </div>
     )
-
 }

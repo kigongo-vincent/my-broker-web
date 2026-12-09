@@ -36,20 +36,20 @@ type Step =
     | "phone" | "confirm-signup" | "pin-create" | "pin-confirm" | "pin-enter" | "terms"
     | "name" | "email" | "account-type" | "broker" | "privacy" | "photo"
 
-const glassInput = "h-14 w-full rounded-2xl border border-white/20 bg-white/10 px-5 text-white outline-none transition placeholder:text-white/55 focus:border-white/60 focus:bg-white/15"
+const glassInput = "h-14 w-full rounded-2xl border border-text/20 bg-text/10 px-5 text-text outline-none transition placeholder:text-text/55 focus:border-text/60 focus:bg-text/15"
 
 /* ---------------- small building blocks ---------------- */
 
 const StepHeader = ({ title, caption }: { title: string; caption?: ReactNode }) => (
     <div className="w-full text-center">
         <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
-        {caption && <p className="mx-auto mt-2 max-w-xs text-white/75">{caption}</p>}
+        {caption && <p className="mx-auto mt-2 max-w-xs text-text/75">{caption}</p>}
     </div>
 )
 
 const ErrorNote = ({ message }: { message: string }) =>
     message ? (
-        <p role="alert" className="w-full rounded-xl bg-red-500/25 px-4 py-3 text-center text-sm text-white">
+        <p role="alert" className="w-full rounded-xl bg-danger/10 px-4 py-3 text-center text-sm text-danger md:bg-red-500/25 md:text-text">
             {message}
         </p>
     ) : null
@@ -256,7 +256,7 @@ const PhoneAuth = () => {
                 <StepHeader title="Sign in" caption="Continue with your phone number, it's that easy" />
                 <form onSubmit={submitPhone} className="mt-2 flex w-full flex-col gap-4">
                     <div className="flex w-full flex-col gap-2">
-                        <span className="text-sm font-medium text-white/85">Phone number</span>
+                        <span className="text-sm font-medium text-text/85">Phone number</span>
                         <PhoneInput value={phone} onChange={setPhone} className="rounded-full" />
                     </div>
                     <ErrorNote message={error} />
@@ -271,7 +271,7 @@ const PhoneAuth = () => {
 
         case "confirm-signup":
             content = <>
-                <StepHeader title="Create an account?" caption={<><span className="font-medium text-white">{phone}</span> isn't registered yet. Create a free account with it?</>} />
+                <StepHeader title="Create an account?" caption={<><span className="font-medium text-text">{phone}</span> isn't registered yet. Create a free account with it?</>} />
                 <div className="mt-2 flex w-full flex-col gap-3">
                     <button onClick={() => go("pin-create")} className={glassPrimary}>Create account</button>
                     <button onClick={() => go("phone")} className={glassSecondary}>Use a different number</button>
@@ -301,7 +301,7 @@ const PhoneAuth = () => {
 
         case "pin-enter":
             content = <>
-                <StepHeader title="Enter your pin" caption={<>Signing in as <span className="font-medium text-white">{phone}</span></>} />
+                <StepHeader title="Enter your pin" caption={<>Signing in as <span className="font-medium text-text">{phone}</span></>} />
                 <PinInput key="pin-enter" value={pin1} onChange={setPin1} />
                 <ErrorNote message={error} />
                 <button onClick={submitPin} className={glassPrimary}>
@@ -313,7 +313,7 @@ const PhoneAuth = () => {
         case "terms":
             content = <>
                 <StepHeader title="Terms & privacy" caption="Please review before we finish creating your account" />
-                <div className="w-full space-y-3 rounded-2xl bg-white/10 p-5 text-sm leading-6 text-white/85">
+                <div className="w-full space-y-3 rounded-2xl bg-text/10 p-5 text-sm leading-6 text-text/85">
                     <p>
                         We collect your profile details (name, email, phone, photo) and, if you list a
                         property, its images, location and price. We use them only to run your account,
@@ -324,8 +324,8 @@ const PhoneAuth = () => {
                         Uganda's Data Protection and Privacy Act, 2019.
                     </p>
                     <p className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-white underline underline-offset-4">Full Terms</a>
-                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-medium text-white underline underline-offset-4">Privacy Policy</a>
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-text underline underline-offset-4">Full Terms</a>
+                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-medium text-text underline underline-offset-4">Privacy Policy</a>
                     </p>
                 </div>
                 <button onClick={agreeToTerms} className={glassPrimary}>
@@ -363,12 +363,12 @@ const PhoneAuth = () => {
                         <button
                             key={o.title}
                             onClick={() => chooseAccountType(o.broker)}
-                            className="flex w-full items-center gap-4 rounded-2xl border border-white/20 bg-white/5 p-4 text-left transition hover:bg-white/15"
+                            className="flex w-full items-center gap-4 rounded-2xl border border-text/20 bg-text/5 p-4 text-left transition hover:bg-text/15"
                         >
-                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15">{o.icon}</span>
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-text/15">{o.icon}</span>
                             <span className="flex flex-col">
                                 <span className="font-medium">{o.title}</span>
-                                <span className="text-sm text-white/70">{o.body}</span>
+                                <span className="text-sm text-text/70">{o.body}</span>
                             </span>
                         </button>
                     ))}
@@ -380,11 +380,11 @@ const PhoneAuth = () => {
             content = <>
                 <StepHeader title="Broker details" caption="Shown on your profile so renters know your terms" />
                 <label className="flex w-full flex-col gap-2">
-                    <span className="text-sm font-medium text-white/85">Broker fee (UGX)</span>
+                    <span className="text-sm font-medium text-text/85">Broker fee (UGX)</span>
                     <input inputMode="numeric" value={fees} onChange={(e) => setFees(e.currentTarget.value.replace(/\D/g, ""))} className={glassInput} placeholder="e.g. 50000" />
                 </label>
                 <label className="flex w-full flex-col gap-2">
-                    <span className="text-sm font-medium text-white/85">About your services</span>
+                    <span className="text-sm font-medium text-text/85">About your services</span>
                     <textarea rows={4} value={bio} onChange={(e) => setBio(e.currentTarget.value)} className={`${glassInput} h-auto py-4`} placeholder="Areas you cover, how you work…" />
                 </label>
                 <button onClick={() => go("privacy")} className={glassPrimary}>Continue</button>
@@ -404,7 +404,7 @@ const PhoneAuth = () => {
         case "photo":
             content = <>
                 <StepHeader title="Add a profile photo" caption="Optional, but it helps people trust who they're talking to" />
-                <PhotoUpload value={photo} setValue={setPhoto} />
+                <PhotoUpload value={photo} setValue={setPhoto} name={name} />
                 <ErrorNote message={error} />
                 <button onClick={saveProfile} disabled={loading} className={`${glassPrimary} disabled:opacity-70`}>
                     <Loader loading={loading}>{photo ? "Finish" : "Finish without photo"}</Loader>
@@ -419,13 +419,13 @@ const PhoneAuth = () => {
             {(back || inSetup) && (
                 <div className="flex w-full items-center justify-between">
                     {back ? (
-                        <button onClick={() => go(back)} className="-ml-2 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white">
+                        <button onClick={() => go(back)} className="-ml-2 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-text/85 hover:bg-text/10 hover:text-text">
                             <ArrowLeftIcon className="h-4 w-4" />
                             Back
                         </button>
                     ) : <span />}
                     {inSetup && (
-                        <span className="text-xs font-medium uppercase tracking-wider text-white/60">
+                        <span className="text-xs font-medium uppercase tracking-wider text-text/60">
                             Account setup · {setupIndex + 1} of {setupTotal}
                         </span>
                     )}
@@ -435,7 +435,7 @@ const PhoneAuth = () => {
             {inSetup && (
                 <div className="flex w-full gap-1.5" aria-hidden="true">
                     {Array.from({ length: setupTotal }, (_, i) => (
-                        <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= setupIndex ? "bg-white" : "bg-white/20"}`} />
+                        <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= setupIndex ? "bg-primary md:bg-text" : "bg-text/20"}`} />
                     ))}
                 </div>
             )}

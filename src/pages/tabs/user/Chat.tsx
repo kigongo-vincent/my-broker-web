@@ -22,6 +22,8 @@ const FILTERS: Filter[] = ["All", "Unread", "Read"]
 const formatTime = (iso?: string) => {
     if (!iso) return ""
     const d = new Date(iso)
+    // zero / invalid dates (no timestamp from the API) show nothing
+    if (!Number.isFinite(d.getTime()) || d.getFullYear() < 2015) return ""
     const today = new Date()
     const sameDay = d.toDateString() === today.toDateString()
     return sameDay
@@ -45,7 +47,7 @@ const ChatRow = ({ chat, active, onOpen }: { chat: ChatRoomI; active: boolean; o
             <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                     <p className="truncate font-medium">{participant?.name || "Conversation"}</p>
-                    <span className={`shrink-0 text-xs ${unread ? "font-semibold text-primary" : "text-text/50"}`}>
+                    <span className={`shrink-0 text-xs ${unread ? "font-semibold text-danger" : "text-text/50"}`}>
                         {formatTime(chat?.lastMessage?.CreatedAt)}
                     </span>
                 </div>
@@ -53,7 +55,7 @@ const ChatRow = ({ chat, active, onOpen }: { chat: ChatRoomI; active: boolean; o
                     <p className={`truncate text-sm ${unread ? "font-medium text-text" : "text-text/60"}`}>
                         {chat?.lastMessage?.text || "No messages yet"}
                     </p>
-                    {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-label="unread" />}
+                    {unread && <span data-round className="h-2.5 w-2.5 shrink-0 rounded-full bg-danger" aria-label="unread" />}
                 </div>
             </div>
         </button>
@@ -91,27 +93,74 @@ const ChatList = ({ activeId, onOpen }: { activeId?: number; onOpen: (id: number
     const [filter, setFilter] = useState<Filter>("All")
     const [query, setQuery] = useState("")
 
+    const me = getUser()?.ID
+    const isUnread = (c: ChatRoomI) => {
+        const m = c?.lastMessage
+        return Boolean(m && m.isRead === false && (m.senderId ?? m.SenderID) !== me)
+    }
+    const isRead = (c: ChatRoomI) => c?.lastMessage?.isRead === true
+
+    // how many chats each tab holds (shown on the desktop tabs)
+    const counts: Record<Filter, number> = {
+        All: chats.length,
+        Unread: chats.filter(isUnread).length,
+        Read: chats.filter(isRead).length,
+    }
+
     const filtered = useMemo(() => {
-        const me = getUser()?.ID
         let list = chats || []
-        if (filter === "Read") list = list.filter(c => c?.lastMessage?.isRead === true)
-        if (filter === "Unread") list = list.filter(c => {
-            const m = c?.lastMessage
-            return m && m.isRead === false && (m.senderId ?? m.SenderID) !== me
-        })
+        if (filter === "Read") list = list.filter(isRead)
+        if (filter === "Unread") list = list.filter(isUnread)
         const q = query.trim().toLowerCase()
         if (q) list = list.filter(c =>
             c?.users?.some(u => u?.name?.toLowerCase().includes(q) || u?.email?.toLowerCase().includes(q) || u?.phone?.includes(q)) ||
             (c?.lastMessage?.text || c?.lastMessage?.Text || "").toLowerCase().includes(q)
         )
         return list
-    }, [chats, filter, query, getUser])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chats, filter, query, me])
+
+    const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
+        e.preventDefault()
+        const i = FILTERS.indexOf(filter)
+        const next = FILTERS[(i + (e.key === "ArrowRight" ? 1 : FILTERS.length - 1)) % FILTERS.length]
+        setFilter(next)
+        const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")
+        tabs?.[FILTERS.indexOf(next)]?.focus()
+    }
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex flex-col gap-3 pb-2">
                 <Search placeholder="Search chats" value={query} onChange={(e) => setQuery(e?.currentTarget?.value)} />
-                <div className="flex gap-2">
+                {/* desktop: segmented tabs with counts */}
+                <div role="tablist" aria-label="Filter chats" className="hidden grid-cols-3 gap-1 rounded bg-pale p-1 md:grid">
+                    {FILTERS.map(f => {
+                        const active = filter === f
+                        return (
+                            <button
+                                key={f}
+                                role="tab"
+                                aria-selected={active}
+                                tabIndex={active ? 0 : -1}
+                                onClick={() => setFilter(f)}
+                                onKeyDown={onTabKey}
+                                className={`flex h-9 items-center justify-center gap-2 rounded text-sm transition-colors ${active ? "bg-paper font-medium text-text" : "text-text/60 hover:text-text"}`}
+                            >
+                                {f}
+                                {counts[f] > 0 && (
+                                    <span data-round className={`min-w-5 rounded-full px-1.5 py-px text-xs tabular-nums leading-4 ${f === "Unread" ? "bg-danger font-semibold text-white" : active ? "bg-pale text-text/70" : "bg-paper/60 text-text/50"}`}>
+                                        {counts[f] > 99 ? "99+" : counts[f]}
+                                    </span>
+                                )}
+                            </button>
+                        )
+                    })}
+                </div>
+
+                {/* phones: chips (unchanged) */}
+                <div className="flex gap-2 md:hidden">
                     {FILTERS.map(f => (
                         <button
                             key={f}

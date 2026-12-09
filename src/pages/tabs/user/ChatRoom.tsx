@@ -13,7 +13,7 @@ import { Navigate, useLocation, useNavigate, useParams } from "react-router"
 import { useIsDesktop } from "../../../hooks/media"
 import { ChatMessageI, ChatRoomI } from "../../../hooks/chats"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import PostComponent from "../../../components/pages/tabs/Post"
+import type { PostI } from "../../../components/pages/tabs/Post"
 import { DeleteReq, Post } from "../../../../api"
 import { useAppStore } from "../../../store/app"
 import Loader from "../../../components/base/Loader"
@@ -215,6 +215,32 @@ const useChatRoomData = (partnerId: string | undefined, currentUser: UserI | und
 // Presentational: Message bubble
 // ---------------------------------------------------------------------------
 
+// A listing shared in chat: small preview (cover, price, area), opens the listing
+const AttachedPost = ({ post, mine }: { post: PostI; mine: boolean }) => {
+    const navigate = useNavigate()
+    const cover = post.assets?.find(a => a.type === "image" || a.type === "thumb")?.url
+    const amount = Number(post.price?.amount)
+    const open = () => navigate(post.source === "tiktok" ? `/post/tiktok/${post.ID}` : `/post/${post.ID}`)
+    return (
+        <button
+            onClick={open}
+            className={`flex w-72 max-w-[80%] items-center gap-3 rounded-xl bg-elevated p-2 pr-3 text-left transition-opacity hover:opacity-90 ${mine ? "self-end" : "self-start"}`}
+        >
+            {cover
+                ? <img src={cover} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                : <span className="h-14 w-14 shrink-0 rounded-lg bg-pale" />}
+            <span className="min-w-0">
+                {amount > 0 && (
+                    <span className="block truncate font-medium">
+                        {post.price.currency} {formatAmount(amount)} <span className="text-xs font-normal text-text/60">/ month</span>
+                    </span>
+                )}
+                <span className="block truncate text-xs text-text/60">{formatLocation(post.location?.name || "") || "View listing"}</span>
+            </span>
+        </button>
+    )
+}
+
 const Message = ({ senderId, Attachment, text, CreatedAt, post, isRead }: Partial<ChatMessageI>) => {
 
     const { user } = useUserStore()
@@ -240,9 +266,7 @@ const Message = ({ senderId, Attachment, text, CreatedAt, post, isRead }: Partia
                     </div>
                 </div>
             </div>
-            {post?.ID != 0 && post && (
-                <PostComponent hideHeader  {...post} />
-            )}
+            {post?.ID != 0 && post && <AttachedPost post={post} mine={mine} />}
         </>
     )
 }
@@ -535,7 +559,7 @@ const ChatRoom = ({ roomId, embedded }: ChatRoomProps = {}) => {
     }, [draft, id, ParsedUser?.ID, sendMutation])
 
     if (loading) {
-        return <ChatSkeleton />
+        return <ChatSkeleton embedded={embedded} />
     }
 
     return (

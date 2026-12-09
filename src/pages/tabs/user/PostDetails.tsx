@@ -351,6 +351,7 @@ const PostDetails = () => {
                                             {mediaAssets.map((_, i) => (
                                                 <span
                                                     key={i}
+                                                    data-round
                                                     className={`h-1.5 rounded-full transition-all ${i === activeIndex ? "w-4 bg-white" : "w-1.5 bg-white/50"
                                                         }`}
                                                 />

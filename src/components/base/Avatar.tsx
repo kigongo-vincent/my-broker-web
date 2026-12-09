@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { UserIcon } from "@heroicons/react/24/solid"
 
 /*
  * Avatar with a Google-style fallback: when there's no photo (or it fails to
@@ -38,8 +39,8 @@ export const avatarColor = (seed?: string) => {
 }
 
 // the old generic placeholder image counts as "no photo"
-const isRealPhoto = (url?: string) =>
-    Boolean(url && url.trim() && !/fallback|default-avatar|avatar-placeholder/i.test(url))
+export const isRealPhoto = (url?: string) =>
+    Boolean(url && url.trim() && !/fallback|default-avatar|avatar-placeholder|avatar.dark/i.test(url))
 
 interface Props {
     name?: string
@@ -56,6 +57,8 @@ const Avatar = ({ name, photo, className = "h-12 w-12", textClassName = "text-ba
     useEffect(() => setFailed(false), [photo])
 
     const showPhoto = isRealPhoto(photo) && !failed
+    // no name (e.g. a guest): neutral person icon instead of a coloured "?"
+    const anonymous = !name?.trim()
 
     return (
         <span
@@ -64,10 +67,14 @@ const Avatar = ({ name, photo, className = "h-12 w-12", textClassName = "text-ba
             role={onClick ? "button" : undefined}
             aria-label={name ? `${name}'s profile picture` : "profile picture"}
             className={`relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full ${onClick ? "cursor-pointer" : ""} ${className}`}
-            style={showPhoto ? undefined : { backgroundColor: avatarColor(name) }}
+            style={showPhoto || anonymous ? undefined : { backgroundColor: avatarColor(name) }}
         >
             {showPhoto ? (
                 <img src={photo} alt="" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+            ) : anonymous ? (
+                <span className="flex h-full w-full items-center justify-center bg-text/10 text-text/50">
+                    <UserIcon className="h-3/5 w-3/5" />
+                </span>
             ) : (
                 <span className={`font-semibold leading-none tracking-wide text-white ${textClassName}`}>{initialsOf(name)}</span>
             )}
