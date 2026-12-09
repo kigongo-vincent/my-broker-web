@@ -1,6 +1,6 @@
 import { ReactNode } from "react"
 import { useUserStore } from "../../store/auth"
-import { Navigate } from "react-router"
+import { Navigate, useLocation } from "react-router"
 
 export interface Props {
     children: ReactNode
@@ -9,7 +9,11 @@ export interface Props {
 const AuthProtector = ({ children }: Props) => {
 
     const { token } = useUserStore()
-    if (token == "") return <Navigate to={"/tabs/user"} />
+    const location = useLocation()
+    if (token == "") {
+        const back = encodeURIComponent(location.pathname + location.search)
+        return <Navigate to={`/auth?redirect=${back}`} replace />
+    }
 
     return children
 }

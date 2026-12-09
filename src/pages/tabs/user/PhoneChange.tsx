@@ -87,7 +87,7 @@ const PhoneChange = () => {
         <div>
             <Header back title="phone change" caption="update your contact" />
             <div className="h-2"></div>
-            <div className="px-4 flex flex-col gap-6">
+            <div className="px-4 flex flex-col gap-4">
                 {step === 1 && (
                     <>
                         <div className="flex flex-col gap-1">

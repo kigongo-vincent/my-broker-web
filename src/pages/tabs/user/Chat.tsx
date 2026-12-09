@@ -1,172 +1,204 @@
-import { Activity, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useNavigate, useSearchParams } from "react-router"
+import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline"
 import Search from "../../../components/pages/tabs/home/Search"
-import FlexRender from "../../../components/base/FlexRender"
 import { UserI, useUserStore } from "../../../store/auth"
-import { useNavigate } from "react-router"
-import { TextCropper } from "../../../utils/text"
 import { ChatMessageI, ChatRoomI, getChatRooms, Participants } from "../../../hooks/chats"
+import { useIsDesktop } from "../../../hooks/media"
+import DesktopPageHeader from "../../../components/base/DesktopPageHeader"
+import ChatRoom from "./ChatRoom"
+import Avatar from "../../../components/base/Avatar"
 
-const ChatComponent = (c: ChatRoomI) => {
+/*
+ * Messages.
+ *  - phones: the chat list; tapping a chat opens /chat/:id
+ *  - desktop (WhatsApp style): one page, chat list on the left and the open
+ *    conversation on the right (?c=<id>), under the shared page header.
+ */
 
-    const { getUserPhoto, getUser } = useUserStore()
-    const navigate = useNavigate()
-    const participant = c?.users ? c.users[0] : null
-    const unRead = c?.lastMessage?.isRead == false && c?.lastMessage?.senderId != getUser()?.ID
+type Filter = "All" | "Unread" | "Read"
+const FILTERS: Filter[] = ["All", "Unread", "Read"]
+
+const formatTime = (iso?: string) => {
+    if (!iso) return ""
+    const d = new Date(iso)
+    const today = new Date()
+    const sameDay = d.toDateString() === today.toDateString()
+    return sameDay
+        ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : d.toLocaleDateString([], { day: "numeric", month: "short" })
+}
+
+/* ---------------- one row in the list ---------------- */
+
+const ChatRow = ({ chat, active, onOpen }: { chat: ChatRoomI; active: boolean; onOpen: (id: number) => void }) => {
+    const { getUser } = useUserStore()
+    const participant = chat?.users ? chat.users[0] : null
+    const unread = chat?.lastMessage?.isRead == false && chat?.lastMessage?.senderId != getUser()?.ID
+
     return (
-        <div
-            onClick={() => navigate(`/chat/${c?.users ? c?.users[0]?.ID : 0}`)}
-            className="flex items-center gap-3">
-
-            <img src={getUserPhoto?.(participant?.photo)} className="h-15 w-15 rounded-full object-cover" alt="" />
-
-            <div className="flex-1">
-                <div className="flex items-center justify-between">
-                    <p className="font-medium">{participant?.name || "Conversation"}</p>
-                    <Activity mode={unRead ? "visible" : "hidden"}>
-                        <span className="px-4 py-1 rounded-full text-sm bg-danger text-white">new</span>
-                    </Activity>
+        <button
+            onClick={() => onOpen(Number(participant?.ID ?? 0))}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-pale ${active ? "bg-pale" : ""}`}
+        >
+            <Avatar name={participant?.name} photo={participant?.photo} className="h-12 w-12" />
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                    <p className="truncate font-medium">{participant?.name || "Conversation"}</p>
+                    <span className={`shrink-0 text-xs ${unread ? "font-semibold text-primary" : "text-text/50"}`}>
+                        {formatTime(chat?.lastMessage?.CreatedAt)}
+                    </span>
                 </div>
+                <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <p className={`truncate text-sm ${unread ? "font-medium text-text" : "text-text/60"}`}>
+                        {chat?.lastMessage?.text || "No messages yet"}
+                    </p>
+                    {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-label="unread" />}
+                </div>
+            </div>
+        </button>
+    )
+}
 
-                <div className="flex items-center mt-1 justify-between">
-                    <p className="">{TextCropper(c?.lastMessage?.text || "no messages yet", 30)}</p>
-                    <div className="flex items-center text-text/50 gap-1 text-sm font-semibold ">
-                        <p>{c?.lastMessage?.CreatedAt ? new Date(c.lastMessage?.CreatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</p>
+/* ---------------- list (search + filters + rows) ---------------- */
+
+const useChatRooms = () => {
+    const [chats, setChats] = useState<ChatRoomI[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState("")
+    const { user } = useUserStore()
+    const userId = Number((user as UserI)?.ID ?? 0)
+
+    useEffect(() => {
+        let mounted = true
+        getChatRooms()
+            .then((response) => {
+                if (!mounted) return
+                const data = response.data as { users: UserI[], lastMessage: ChatMessageI }[]
+                setChats(data?.map(i => ({ user: i?.users[0], lastMessage: i?.lastMessage, users: Participants(userId, i?.users) } as ChatRoomI)) || [])
+            })
+            .catch(() => mounted && setError("Unable to load chats right now"))
+            .finally(() => mounted && setLoading(false))
+        return () => { mounted = false }
+    }, [userId])
+
+    return { chats, loading, error }
+}
+
+const ChatList = ({ activeId, onOpen }: { activeId?: number; onOpen: (id: number) => void }) => {
+    const { chats, loading, error } = useChatRooms()
+    const { getUser } = useUserStore()
+    const [filter, setFilter] = useState<Filter>("All")
+    const [query, setQuery] = useState("")
+
+    const filtered = useMemo(() => {
+        const me = getUser()?.ID
+        let list = chats || []
+        if (filter === "Read") list = list.filter(c => c?.lastMessage?.isRead === true)
+        if (filter === "Unread") list = list.filter(c => {
+            const m = c?.lastMessage
+            return m && m.isRead === false && (m.senderId ?? m.SenderID) !== me
+        })
+        const q = query.trim().toLowerCase()
+        if (q) list = list.filter(c =>
+            c?.users?.some(u => u?.name?.toLowerCase().includes(q) || u?.email?.toLowerCase().includes(q) || u?.phone?.includes(q)) ||
+            (c?.lastMessage?.text || c?.lastMessage?.Text || "").toLowerCase().includes(q)
+        )
+        return list
+    }, [chats, filter, query, getUser])
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex flex-col gap-3 pb-2">
+                <Search placeholder="Search chats" value={query} onChange={(e) => setQuery(e?.currentTarget?.value)} />
+                <div className="flex gap-2">
+                    {FILTERS.map(f => (
+                        <button
+                            key={f}
+                            onClick={() => setFilter(f)}
+                            className={`rounded-full px-4 py-1.5 text-sm transition-colors ${filter === f ? "bg-primary/15 font-medium text-primary" : "bg-pale text-text/70 hover:text-text"}`}
+                        >
+                            {f}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="-mx-3 min-h-0 flex-1 overflow-y-auto px-1 pb-4">
+                {loading ? (
+                    <div className="space-y-2 px-3 py-2">
+                        {Array.from({ length: 6 }).map((_, i) => (
+                            <div key={i} className="flex items-center gap-3 py-2">
+                                <div data-avatar className="h-12 w-12 animate-pulse rounded-full bg-text/10" />
+                                <div className="flex-1 space-y-2">
+                                    <div className="h-4 w-2/5 animate-pulse rounded-full bg-text/10" />
+                                    <div className="h-3 w-3/4 animate-pulse rounded-full bg-text/10" />
+                                </div>
+                            </div>
+                        ))}
                     </div>
-                </div>
+                ) : error ? (
+                    <p className="px-3 py-4 text-sm text-danger">{error}</p>
+                ) : filtered.length === 0 ? (
+                    <p className="px-3 py-8 text-center text-sm text-text/50">
+                        {chats.length === 0 ? "No conversations yet. Message an owner from any listing to start one." : "No chats match."}
+                    </p>
+                ) : (
+                    <div className="flex flex-col gap-0.5">
+                        {filtered.map((c, i) => (
+                            <ChatRow key={i} chat={c} active={activeId !== undefined && Number(c?.users?.[0]?.ID) === activeId} onOpen={onOpen} />
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     )
 }
 
+/* ---------------- page ---------------- */
+
 const Chat = () => {
+    const navigate = useNavigate()
+    const isDesktop = useIsDesktop()
+    const [params, setParams] = useSearchParams()
+    const openId = params.get("c") || undefined
 
+    if (!isDesktop) {
+        return (
+            <div className="flex h-full flex-col">
+                <div className="h-22 shrink-0"></div>
+                <ChatList onOpen={(id) => navigate(`/chat/${id}`)} />
+            </div>
+        )
+    }
 
-    const tabs = ["All", "read", "unread"]
-    const [seletcedTab, setSlelectedTab] = useState(tabs[0])
-    const [chats, setChats] = useState<ChatRoomI[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState("")
-    const { user, getUser } = useUserStore()
-    const [query, setQuery] = useState("")
-
-    const filteredChats = useMemo((): ChatRoomI[] => {
-        let filtered = chats || [];
-        const currentUserId = getUser()?.ID;
-
-        // 1. Filter by tab selection (handling sender vs receiver context correctly)
-        if (seletcedTab === "read") {
-            filtered = filtered.filter(c => {
-                const lastMsg = c?.lastMessage;
-                if (!lastMsg) return false;
-
-                // It's read, and either current user sent it OR current user received it and read it
-                return lastMsg.isRead === true;
-            });
-        } else if (seletcedTab === "unread") {
-            filtered = filtered.filter(c => {
-                const lastMsg = c?.lastMessage;
-                if (!lastMsg) return false;
-
-                const senderId = lastMsg.senderId ?? lastMsg.SenderID;
-                // It's unread AND the current user did NOT send it (it's incoming)
-                return lastMsg.isRead === false && senderId !== currentUserId;
-            });
-        }
-
-        // 2. Extensive Search Filter across names, emails, phones, and message contents
-        if (query.trim() !== "") {
-            const lowerQuery = query.toLowerCase();
-
-            filtered = filtered.filter(c => {
-                // Scan through all dynamic fields in the 'users' array from your payload
-                const matchesUsersList = c?.users?.some(u =>
-                    u?.name?.toLowerCase().includes(lowerQuery) ||
-                    u?.email?.toLowerCase().includes(lowerQuery) ||
-                    u?.phone?.includes(lowerQuery)
-                ) || false;
-
-                // Scan through direct objects if they exist
-                const userName = c?.User?.name?.toLowerCase() || "";
-                const recipientName = c?.Recipient?.name?.toLowerCase() || "";
-
-                // Scan message string variants from schema payload
-                const lastMsgText = (c?.lastMessage?.text || c?.lastMessage?.Text || "").toLowerCase();
-
-                return (
-                    matchesUsersList ||
-                    userName.includes(lowerQuery) ||
-                    recipientName.includes(lowerQuery) ||
-                    lastMsgText.includes(lowerQuery)
-                );
-            });
-        }
-
-        return filtered;
-    }, [chats, seletcedTab, query, getUser]);
-
-
-
-    const getUserID = useMemo(() => {
-        const rawUser = user as UserI
-        const userId = rawUser ? Number(rawUser.ID) : 0
-        return userId
-    }, [user])
-
-    useEffect(() => {
-        let mounted = true
-        const loadChats = async () => {
-            try {
-                const response = await getChatRooms()
-                if (!mounted) return
-                // setChats(response.data || [])
-
-                const data = response.data as { users: UserI[], lastMessage: ChatMessageI }[]
-                setChats(data?.map(i => ({ user: i?.users[0], lastMessage: i?.lastMessage, users: Participants(getUserID, i?.users) } as ChatRoomI)))
-
-            } catch (err) {
-                if (!mounted) return
-                setError("Unable to load chats right now")
-            } finally {
-                if (mounted) setLoading(false)
-            }
-        }
-
-        loadChats()
-        return () => {
-            mounted = false
-        }
-    }, [])
-
-
-
+    // desktop: list + conversation on one page
     return (
-        <div className="">
-            <div className="h-22"></div>
-            <Search placeholder="search for chats" value={query} onChange={(e) => setQuery(e?.currentTarget?.value)} />
-            <FlexRender row className="flex-row my-1 gap-2" items={tabs} render={(item, index) => <div
-                onClick={() => setSlelectedTab(item)}
-                className={`px-5 py-3 flex-1 text-center cursor-pointer ${seletcedTab == item && "border-primary border-b-2 text-primary"}`} key={index}>{item}
-            </div>} />
+        <div className="flex h-dvh flex-col">
+            <DesktopPageHeader title="Messages" />
+            <div className="flex min-h-0 flex-1">
+                <aside className="flex w-[22rem] shrink-0 flex-col border-r border-text/10 px-4 pt-4 xl:w-[26rem]">
+                    <ChatList activeId={openId ? Number(openId) : undefined} onOpen={(id) => setParams({ c: String(id) })} />
+                </aside>
 
-            {loading ? (
-                <div className="space-y-6 py-4">
-                    {Array.from({ length: 3 }).map((_, index) => (
-                        <div key={index} className="flex items-center gap-3">
-                            <div className="h-15 w-15 animate-pulse rounded-full bg-text/10" />
-                            <div className="flex-1 space-y-2">
-                                <div className="h-4 w-2/5 animate-pulse rounded-full bg-text/10" />
-                                <div className="h-3 w-3/4 animate-pulse rounded-full bg-text/10" />
-                            </div>
+                {/* contains the conversation's own fixed elements (skeleton, menus) */}
+                <section className="relative min-w-0 flex-1 overflow-hidden [transform:translateZ(0)]">
+                    {openId ? (
+                        <ChatRoom key={openId} roomId={openId} embedded />
+                    ) : (
+                        <div className="relative flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
+                            <div aria-hidden="true" className="chat-wallpaper absolute inset-0 -z-10" />
+                            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-pale text-primary">
+                                <ChatBubbleLeftRightIcon className="h-8 w-8" />
+                            </span>
+                            <p className="text-lg font-semibold">Your messages</p>
+                            <p className="max-w-sm text-sm text-text/60">
+                                Pick a conversation on the left to read and reply. Chats with owners and agents appear here.
+                            </p>
                         </div>
-                    ))}
-                </div>
-            ) : error ? (
-                <div className="py-4 text-sm text-danger">{error}</div>
-            ) : chats?.length === 0 ? (
-                <div className="py-4 text-sm text-text/50">No conversations yet.</div>
-            ) : (
-                <FlexRender className="gap-10" items={filteredChats || []} emptyTitle="No chats found" render={(item, index) => <ChatComponent {...item} key={index} />} />
-            )}
+                    )}
+                </section>
+            </div>
         </div>
     )
 }

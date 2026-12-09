@@ -15,7 +15,7 @@ export interface Props<T> extends HTMLAttributes<HTMLDivElement> {
 }
 const FlexRender = <T,>({ items, render, row, emptyContainer, emptyTitle, emptyCaption, className, isLoading, loadingContainer }: Props<T>) => {
     return (
-        <div className={`flex  ${row ? "gap-3" : "gap-6  flex-col"} ${className}`}>
+        <div className={`flex  ${row ? "gap-3" : "gap-4  flex-col"} ${className}`}>
             {
                 isLoading
                     ?

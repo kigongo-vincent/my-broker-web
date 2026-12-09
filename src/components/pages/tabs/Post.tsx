@@ -11,13 +11,15 @@ import {
     WhatsappOutlined
 } from "@lineiconshq/free-icons"
 import { Activity, ReactNode, useEffect, useMemo, useRef, useState } from "react"
-import { CheckBadgeIcon, EllipsisVerticalIcon, ShareIcon } from "@heroicons/react/20/solid"
+import { CheckBadgeIcon, ChevronLeftIcon, ChevronRightIcon, EllipsisVerticalIcon, ShareIcon } from "@heroicons/react/20/solid"
 import { Bed, Bathtub, Toilet } from "@phosphor-icons/react"
 import { TextCropper } from "../../../utils/text"
 import { useNavigate } from "react-router"
 import { useAppStore } from "../../../store/app"
-import { BottomSheet } from "react-spring-bottom-sheet"
+import Sheet from "../../base/Sheet"
 import TikTokVideo from "./TikTokVideo"
+import { loginUrl, useResumeAction } from "../../../utils/authRedirect"
+import Avatar from "../../base/Avatar"
 
 
 // ------------------------------------------------------------
@@ -197,15 +199,6 @@ export interface Props extends UserI {
     u?: Partial<UserI>
 }
 
-const getInitials = (name?: string) => {
-    if (!name) return "?"
-    const parts = name.trim().split(/\s+/)
-    const initials = parts.length === 1
-        ? parts[0].slice(0, 2)
-        : parts[0][0] + parts[parts.length - 1][0]
-    return initials.toUpperCase()
-}
-
 const formatPostedTime = (date?: string) => {
     if (!date) return ""
     const timestamp = new Date(date).getTime()
@@ -229,18 +222,10 @@ const formatPostedTime = (date?: string) => {
     return "posted just now"
 }
 
-const UserAvatar = ({ photo, name }: { photo: string; name?: string }) => {
-    const initials = getInitials(name)
-    return (
-        <div className="isolate flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-text/10" >
-            {photo ? (
-                <img src={photo} className="block h-full w-full rounded-full object-cover" alt="" />
-            ) : (
-                <span className="text-base font-semibold text-white">{initials}</span>
-            )}
-        </div>
-    )
-}
+// initials on a colour from the name when there's no photo (see Avatar)
+const UserAvatar = ({ photo, name }: { photo?: string; name?: string }) => (
+    <Avatar name={name} photo={photo} className="h-12 w-12" />
+)
 
 // ---------------------------------------------------------------------------
 // User header — modular, Instagram-style: dark bar, avatar + name/posted time,
@@ -248,10 +233,11 @@ const UserAvatar = ({ photo, name }: { photo: string; name?: string }) => {
 // ---------------------------------------------------------------------------
 export const User = ({ noActions, actions, post, ...u }: Props) => {
     u.ID = u.id
-    const { getUserPhoto, user, getUser } = useUserStore()
+    const { user, getUser } = useUserStore()
     const navigate = useNavigate()
     const [showAuthPrompt, setShowAuthPrompt] = useState(false)
     const [showActions, setShowActions] = useState(false)
+    const actionsAnchor = useRef<HTMLButtonElement>(null)
     const isAuthenticated = Boolean((user as UserI)?.ID)
     const { setSelectedPost, LoginPrompt } = useAppStore()
 
@@ -284,7 +270,8 @@ export const User = ({ noActions, actions, post, ...u }: Props) => {
             setSelectedPost(post)
             navigate(`/chat/${u?.ID || u.ID}`, { state: { user: u } })
         } else {
-            LoginPrompt("direct messages")
+            // after login, open this chat directly
+            LoginPrompt("direct messages", { path: `/chat/${u?.ID}` })
         }
     }
 
@@ -366,7 +353,7 @@ export const User = ({ noActions, actions, post, ...u }: Props) => {
     }
 
     return (
-        <div className={`flex items-center justify-between ${post && "px-4"} py-3`}>
+        <div className={`flex items-center justify-between ${post ? "px-4 md:px-0" : ""} py-3`}>
             <div
                 className={`flex items-center gap-3 ${isRentify ? "" : "cursor-pointer"}`}
                 onClick={() => {
@@ -379,7 +366,7 @@ export const User = ({ noActions, actions, post, ...u }: Props) => {
                 }}
             >
                 <UserAvatar
-                    photo={getUserPhoto?.(u.photo) || ""}
+                    photo={u.photo}
                     name={u?.name}
                 />
                 <div className="flex flex-col">
@@ -402,16 +389,18 @@ export const User = ({ noActions, actions, post, ...u }: Props) => {
                 actions
             ) : canShowActions ? (
                 <button
-                    onClick={(e) => { e.stopPropagation(); setShowActions(true) }}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center "
+                    ref={actionsAnchor}
+                    onClick={(e) => { e.stopPropagation(); setShowActions((v) => !v) }}
+                    aria-label="More actions"
+                    className="flex h-10 w-10 cursor-pointer items-center justify-center md:rounded-full md:hover:bg-pale"
                 >
                     <EllipsisVerticalIcon className="h-9 w-9" />
                 </button>
             ) : null}
 
             {/* actions sheet */}
-            <BottomSheet open={showActions} onDismiss={() => setShowActions(false)}>
-                <div className="flex flex-col gap-3  rounded-3xl  p-4 py-10">
+            <Sheet open={showActions} onDismiss={() => setShowActions(false)} anchorRef={actionsAnchor}>
+                <div className="flex flex-col gap-3 md:gap-0 rounded-3xl p-4 py-6 md:p-0">
                     {!u?.hideContact && (
                         <button
                             onClick={handleCall}
@@ -458,18 +447,18 @@ export const User = ({ noActions, actions, post, ...u }: Props) => {
                         </button>
                     )}
                 </div>
-            </BottomSheet>
+            </Sheet>
 
-            <BottomSheet open={showAuthPrompt} onDismiss={() => setShowAuthPrompt(false)}>
-                <div className="rounded-3xl bg-paper p-4">
+            <Sheet open={showAuthPrompt} onDismiss={() => setShowAuthPrompt(false)}>
+                <div className="rounded-3xl bg-paper md:bg-transparent p-4 md:py-8">
                     <p className="text-xl font-semibold">Sign in to continue</p>
                     <p className="mt-2 text-sm text-text/60">Create an account or log in to contact owners, start chats, and save listings.</p>
                     <div className="mt-6 flex gap-3">
-                        <button onClick={() => { setShowAuthPrompt(false); navigate("/auth/phone") }} className="btn flex-1 rounded-full bg-primary text-white">Log in</button>
+                        <button onClick={() => { setShowAuthPrompt(false); navigate(loginUrl()) }} className="btn flex-1 rounded-full bg-primary text-white">Log in</button>
                         <button onClick={() => setShowAuthPrompt(false)} className="btn flex-1 rounded-full bg-pale">Cancel</button>
                     </div>
                 </div>
-            </BottomSheet>
+            </Sheet>
         </div>
     )
 }
@@ -510,6 +499,10 @@ const AutoPlayVideo = ({ src, poster }: { src: string; poster?: string }) => {
     useEffect(() => {
         const el = videoRef.current
         if (!el) return
+        // React's `muted` prop isn't always applied before play() is called;
+        // set it on the element so autoplay can never start with sound.
+        el.muted = true
+        el.defaultMuted = true
 
         const observer = new IntersectionObserver(
             ([entry]) => {
@@ -593,6 +586,32 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
         setActiveIndex(index)
     }
 
+    // Back from login with a pending like for this post: the feed may be a
+    // cached guest copy, so check the server list first and never un-like.
+    useResumeAction(`favourite:${p.ID}`, async () => {
+        try {
+            const res = await ApiGet<PostI[]>("me/favourites")
+            if (res?.data?.some(f => f?.ID == p.ID)) {
+                setLiked(true)
+                return
+            }
+            setLiked(true)
+            setFavouritesCount(favouritesCount + 1)
+            await ApiGet<unknown>(`posts/${p.ID}/favourite`)
+        } catch (error) {
+            setLiked(false)
+            console.error("Failed to finish favourite after login:", error)
+        }
+    }, isAuthenticated && !isExternal)
+
+    // desktop carousel arrows: step one slide at a time
+    const scrollToSlide = (e: React.MouseEvent, direction: 1 | -1) => {
+        e.stopPropagation()
+        const el = scrollRef.current
+        if (!el) return
+        el.scrollTo({ left: (activeIndex + direction) * el.clientWidth, behavior: "smooth" })
+    }
+
     const handleLike = async (e: React.MouseEvent) => {
         e.stopPropagation()
 
@@ -600,7 +619,8 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
             return
         }
         if (!isAuthenticated) {
-            LoginPrompt("direct messages")
+            // after login, come back here and finish the like
+            LoginPrompt("favourites", { action: `favourite:${p.ID}` })
             return
         }
 
@@ -634,12 +654,12 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
             {!p?.hideHeader && <User post={p} {...p.author} />}
 
             {/* media */}
-            <div className="relative">
+            <div className="group relative">
                 <div
                     ref={scrollRef}
                     onScroll={handleScroll}
                     onClick={handleClick}
-                    className="flex h-[30vh] w-full snap-x snap-mandatory overflow-x-auto scrollbar-hide"
+                    className="flex h-[30vh] md:h-auto md:aspect-[4/3] w-full snap-x snap-mandatory overflow-x-auto scrollbar-hide"
                 >
                     {mediaAssets.map((item, index) => {
                         const originalIndex = p.assets.findIndex(a => a.url === item.url)
@@ -686,6 +706,32 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
                     </button>
                 )}
 
+                {/* prev / next (desktop: no swipe, so show arrows on hover) */}
+                {mediaAssets.length > 1 && (
+                    <>
+                        {activeIndex > 0 && (
+                            <button
+                                type="button"
+                                aria-label="Previous photo"
+                                onClick={(e) => scrollToSlide(e, -1)}
+                                className="absolute left-3 top-1/2 z-[4] hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow-md opacity-0 transition duration-200 hover:scale-105 hover:bg-white group-hover:opacity-100 focus-visible:opacity-100 md:flex"
+                            >
+                                <ChevronLeftIcon className="h-5 w-5" />
+                            </button>
+                        )}
+                        {activeIndex < mediaAssets.length - 1 && (
+                            <button
+                                type="button"
+                                aria-label="Next photo"
+                                onClick={(e) => scrollToSlide(e, 1)}
+                                className="absolute right-3 top-1/2 z-[4] hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow-md opacity-0 transition duration-200 hover:scale-105 hover:bg-white group-hover:opacity-100 focus-visible:opacity-100 md:flex"
+                            >
+                                <ChevronRightIcon className="h-5 w-5" />
+                            </button>
+                        )}
+                    </>
+                )}
+
                 {/* pagination dots */}
                 {mediaAssets.length > 1 && (
                     <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-1.5">
@@ -703,7 +749,7 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
             {/* details */}
             <div
                 onClick={handleClick}
-                className={`flex flex-col gap-2 px-4 py-4 ${isExternal ? "" : "cursor-pointer"}`}
+                className={`flex flex-col gap-2 px-4 md:px-0 py-4 ${isExternal ? "" : "cursor-pointer"}`}
             >
                 {p.location?.name?.trim() && (
                     <div className="text-text/60">
@@ -759,11 +805,11 @@ const Post = ({ hideAvailability, ...p }: postProps) => {
             </div>
 
             <Modal hideClose position="bottom" open={showAuthPrompt} onClose={() => setShowAuthPrompt(false)}>
-                <div className="rounded-3xl bg-paper p-4">
+                <div className="rounded-3xl bg-paper md:bg-transparent p-4 md:py-8">
                     <p className="text-xl font-semibold">Sign in to continue</p>
                     <p className="mt-2 text-sm text-text/60">Create an account or log in to like posts and use the full experience.</p>
                     <div className="mt-6 flex gap-3">
-                        <button onClick={() => { setShowAuthPrompt(false); navigate("/auth/phone") }} className="btn flex-1 rounded-full bg-primary text-white">Log in</button>
+                        <button onClick={() => { setShowAuthPrompt(false); navigate(loginUrl()) }} className="btn flex-1 rounded-full bg-primary text-white">Log in</button>
                         <button onClick={() => setShowAuthPrompt(false)} className="btn flex-1 rounded-full bg-pale">Cancel</button>
                     </div>
                 </div>

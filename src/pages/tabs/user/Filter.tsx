@@ -192,7 +192,14 @@ const findMatchingRangeLabel = (state: FilterState): string | null => {
     return match?.label ?? null
 }
 
-const Filter = () => {
+interface FilterProps {
+    /** desktop: rendered inside the filter drawer (applies in place) */
+    embedded?: boolean
+    /** called after filters are applied (the drawer closes itself) */
+    onApplied?: () => void
+}
+
+const Filter = ({ embedded, onApplied }: FilterProps = {}) => {
     const { filters: storedColumns, updateFilters } = useAppStore()
 
     const [filters, setFilters] = useState<FilterState>(() =>
@@ -411,7 +418,9 @@ const Filter = () => {
         setApplying(true)
         try {
             updateFilters(buildColumns())
-            navigate("/tabs/user")
+            // as a sidebar the results are right next to it; no need to navigate
+            if (!embedded) navigate("/tabs/user")
+            onApplied?.()
 
         } catch (err) {
             // Post() already shows a toast on failure; nothing else needed here
@@ -436,10 +445,10 @@ const Filter = () => {
 
     return (
         <AnimatePresence mode="sync">
-            <motion.div className="overflow-auto h-screen">
-                <Header back title="filters" caption="apply filters to properties" />
+            <motion.div className={embedded ? "flex h-full flex-col overflow-y-auto overscroll-contain" : "overflow-auto h-screen"}>
+                {!embedded && <Header back title="filters" caption="apply filters to properties" />}
                 <div className="h-3"></div>
-                <div className=" px-4">
+                <div className={embedded ? "px-5" : " px-4"}>
                     <div className="flex flex-col gap-4  rounded-lg">
 
                         <div>
@@ -761,9 +770,9 @@ const Filter = () => {
                             </div>
                         </div> */}
 
-                        <div className="min-h-20"></div>
+                        {!embedded && <div className="min-h-20"></div>}
 
-                        <div className="flex gap-2 mt-2 fixed z-50 bottom-0 w-full left-0 p-4 backdrop-blur-md border-t border-text/10">
+                        <div className={`flex gap-2 mt-2 p-4 backdrop-blur-md border-t border-text/10 ${embedded ? "sticky bottom-0 z-10 -mx-5 bg-paper/90 px-5" : "fixed z-50 bottom-0 w-full left-0"}`}>
                             <button className="btn rounded-full bg-pale flex-1" onClick={handleReset}>
                                 reset
                             </button>

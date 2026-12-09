@@ -46,7 +46,8 @@ const Tab = (t: LinkI) => {
             navigate(t?.path)
             return
         }
-        t?.label !== "home" && LoginPrompt(t?.label || "")
+        // after login, continue to the tab / upload they tapped
+        t?.label !== "home" && LoginPrompt(t?.label || "upload", { path: t?.path })
         if (t?.action) {
             t?.action()
             return
@@ -62,7 +63,7 @@ const Tab = (t: LinkI) => {
                 style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
                 onClick={action}
             >
-                <div className="relative flex items-center justify-center h-full min-h-full w-[11vw] flex-1 bg-primary text-white rounded-lg transition-transform duration-200 active:scale-95">
+                <div className="relative flex items-center justify-center h-full min-h-full w-[11vw] sm:w-12 flex-1 bg-primary text-white rounded-lg transition-transform duration-200 active:scale-95">
                     <div className="absolute inset-0 bg-secondary/40 rounded-[10px] -right-1 -z-10 blur-[0.5px]" />
                     <span className="flex items-center justify-center font-bold text-xl">
                         {t?.icon}
@@ -90,7 +91,7 @@ const Tab = (t: LinkI) => {
                 </span>
 
                 <Activity mode={hasBadge ? "visible" : "hidden"}>
-                    <span className="absolute -top-3 -right-4 min-w-[6vw] h-[6vw] px-1 bg-danger text-sm font-medium text-white rounded-full flex items-center justify-center">
+                    <span className="absolute -top-3 -right-4 min-w-[6vw] h-[6vw] sm:min-w-6 sm:h-6 px-1 bg-danger text-sm font-medium text-white rounded-full flex items-center justify-center">
                         {typeof badgeContent === "number" && badgeContent > 99 ? "99+" : badgeContent}
                     </span>
                 </Activity>

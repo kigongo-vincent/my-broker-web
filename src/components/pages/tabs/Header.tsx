@@ -2,7 +2,10 @@ import { Activity } from "react"
 import { useAppStore } from "../../../store/app"
 import { UserI, useUserStore } from "../../../store/auth"
 import Logo from "../../base/Logo"
-import { Link, useNavigate, useLocation } from "react-router"
+import { useNavigate, useLocation } from "react-router"
+import DesktopHeaderActions from "../../base/DesktopHeaderActions"
+import Avatar from "../../base/Avatar"
+import { ArrowLeftIcon } from "@heroicons/react/20/solid"
 
 export interface props {
     back?: boolean
@@ -14,8 +17,7 @@ export interface props {
 // @ts-ignore
 const Header = ({ back, title, noMargin, noblur, caption }: props) => {
 
-    const { token, getUserPhoto, user, getUser } = useUserStore()
-    const photo = getUserPhoto?.((user as UserI)?.photo)
+    const { token, user, getUser } = useUserStore()
     const { LoginPrompt } = useAppStore()
     const navigate = useNavigate()
     const location = useLocation()
@@ -35,55 +37,60 @@ const Header = ({ back, title, noMargin, noblur, caption }: props) => {
         if (token != "") {
             navigate(`/profile/${getUser()?.ID}`)
         } else {
-            LoginPrompt("profile")
+            LoginPrompt("profile", { action: "open-profile" })
         }
 
     }
 
     return (
         <>
-            <div className={`fixed max-h-[9vh]  min-h-[9vh] sm:w-[400px] border-b border-text/10 z-50 bg-paper top-0 w-full h-[8vh] flex items-center justify-between px-4`}>
+            <div className={`app-header fixed max-h-[9vh] min-h-[9vh] md:h-[var(--header-h)] md:min-h-[var(--header-h)] md:max-h-[var(--header-h)] border-b border-text/10 z-50 bg-paper top-0 w-full h-[8vh] flex items-center justify-between px-4 md:px-8`}>
 
-                {
-                    !back
-                        ?
-                        <Logo className="h-14" />
-                        :
-                        <button onClick={handleBack} className="font-semibold  h-20 w-20 justify-start">
-                            back
-                        </button>
-                }
+                {/* Same layout on every mobile page (matches Home): left slot, centred
+                    title, avatar on the right. Side slots are the same width so the
+                    title stays centred. */}
 
-                {
-                    !title
-                        ?
-                        <p className='font-semibold black-ops-one-regular text-xl'>My Broker</p>
-                        :
-                        !caption
+                {/* left: logo on top-level pages, round back button elsewhere */}
+                <div className="flex w-12 shrink-0 items-center md:w-auto">
+                    {
+                        !back
                             ?
-                            <p className='font-semibold text-center text-xl'>{title}</p>
+                            <Logo className="h-11 w-11 object-contain md:h-10 md:w-10" />
                             :
-                            <div className="flex flex-col items-center justify-center">
-                                <p className='font-semibold '>{title}</p>
-                                <p className=' text-sm text-text/60'>{caption}</p>
-                            </div>
-                }
+                            <button
+                                onClick={handleBack}
+                                aria-label="Go back"
+                                className="flex h-11 w-11 items-center justify-center rounded-full bg-pale md:h-10 md:w-auto md:gap-2 md:bg-transparent md:px-3 md:font-medium md:hover:bg-pale"
+                            >
+                                <ArrowLeftIcon className="h-5 w-5" />
+                                <span className="hidden md:inline">Back</span>
+                            </button>
+                    }
+                </div>
 
-                {
-                    title
-                        ?
-                        <>
-                            <Link to={"/"}>
-                                <Logo className="h-16" />
-                            </Link>
-                        </>
-                        :
-                        <img src={photo} onClick={handleProfileClick} className="h-12 cursor-pointer w-12 rounded-full object-cover" alt="" />
+                {/* centre: page title, or the brand */}
+                <div className="min-w-0 flex-1 px-2 text-center">
+                    {
+                        !title
+                            ?
+                            <p className='font-semibold black-ops-one-regular text-xl'>My Broker</p>
+                            :
+                            <>
+                                <p className='truncate text-lg font-semibold capitalize leading-tight'>{title}</p>
+                                {caption && <p className='truncate text-sm text-text/60'>{caption}</p>}
+                            </>
+                    }
+                </div>
 
-                }
+                {/* right (mobile): your avatar on every page. Desktop: the sidebar has
+                    it, so the theme toggle + log in / sign up show instead */}
+                <div className="flex w-12 shrink-0 justify-end md:hidden">
+                    <Avatar name={(user as UserI)?.name} photo={(user as UserI)?.photo} onClick={handleProfileClick} className="h-11 w-11" />
+                </div>
+                <DesktopHeaderActions />
             </div>
             <Activity mode={noMargin ? "hidden" : "visible"}>
-                <div className="min-h-[9vh] shrink-0"></div>
+                <div className="app-header-spacer min-h-[9vh] md:min-h-[var(--header-h)] shrink-0"></div>
             </Activity>
         </>
 

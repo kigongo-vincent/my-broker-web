@@ -11,6 +11,8 @@ import { useAppStore } from "../../../store/app"
 import { BadgeSkeleton, ListStackSkeleton } from "../../../components/base/PageSkeleton"
 import Empty from "../../../components/base/Empty"
 import Bot from "../../../assets/bot.webp"
+import DesktopHeaderActions from "../../../components/base/DesktopHeaderActions"
+import FilterSidebar from "../../../components/pages/tabs/home/FilterSidebar"
 
 interface FABProps extends HTMLAttributes<HTMLButtonElement> { }
 const FAB = ({ ...attr }: FABProps) => {
@@ -23,7 +25,7 @@ const FAB = ({ ...attr }: FABProps) => {
             dragElastic={0}
             dragMomentum={false}
             onClick={attr?.onClick}
-            className="fixed bottom-25 right-5 bg-primary h-14 w-14 flex items-center justify-center text-white rounded-full pointer-events-auto"
+            className="fixed bottom-25 right-5 md:bottom-8 md:right-8 shadow-lg bg-primary h-14 w-14 flex items-center justify-center text-white rounded-full pointer-events-auto"
         >
             <Lineicons icon={MapMarker1Solid} />
         </motion.button>
@@ -136,19 +138,26 @@ const Home = () => {
     return (
         <div className="flex flex-col gap-3 flex-1">
 
-            <div className="px-4 flex flex-col gap-1">
-                <div className="h-21"></div>
+            {/* on desktop the search bar sticks to the top while the feed scrolls */}
+            <div className="px-4 md:px-8 flex flex-col gap-1 md:sticky md:top-0 md:z-20 md:bg-paper/70 md:backdrop-blur-xl md:backdrop-saturate-150">
+                <div className="h-21 md:hidden"></div>
+                {/* desktop header row: search + log in / sign up */}
+                <div className="md:-mx-8 md:flex md:h-[var(--header-h)] md:items-center md:gap-4 md:border-b md:border-text/10 md:px-8">
+                <div className="md:max-w-3xl md:flex-1">
                 <Search
                     filter
                     value={query}
                     onChange={(e) => setQuery(e?.currentTarget?.value || "")}
                     handleSubmit={handleSearchSubmit}
                 />
+                </div>
+                <DesktopHeaderActions className="ml-auto" />
+                </div>
 
                 {
                     filters?.length != 0 &&
                     <>
-                        <FlexRender className="mt-3 overflow-x-auto" row items={filters} render={(item, index) => <button onClick={() => removeFilter(item?.column)} key={index} className="flex items-center gap-2 bg-pale min-w-max px-6 py-2 pr-1  rounded-full">{item?.label} <Lineicons icon={XmarkSolid} className="bg-danger text-white rounded-full p-2 h-8 w-8" /></button>} />
+                        <FlexRender className="mt-3 overflow-x-auto md:hidden" row items={filters} render={(item, index) => <button onClick={() => removeFilter(item?.column)} key={index} className="flex items-center gap-2 bg-pale min-w-max px-6 py-2 pr-1  rounded-full">{item?.label} <Lineicons icon={XmarkSolid} className="bg-danger text-white rounded-full p-2 h-8 w-8" /></button>} />
                     </>
                 }
 
@@ -187,51 +196,59 @@ const Home = () => {
                 )}
             />
 
-            {isLoading || isRefreshing ? (
-                <div className="py-4">
-                    <ListStackSkeleton rows={3} className="space-y-8" />
-                </div>
-            ) : isError ? (
-                <div className="p-4 text-center text-red-500">
-                    Failed to load properties: {(error as Error)?.message}
-                    <button className="btn bg-pale w-full text-text rounded-full mt-2" onClick={() => refetch()}>
-                        Retry
-                    </button>
-                </div>
-            ) : posts.length === 0 ? (
-                // <div className="p-4 text-center">No properties found.</div>
-                <Empty type="posts" title="No properties found" />
-            ) : (
-                <>
-                    <div className="flex flex-col gap-2">
-                        {posts.map((item, index) => (
-                            <div key={`${item.source ?? "backend"}-${item.ID ?? index}`}>
-                                <Post {...(item as PostI)} hideAvailability />
-                            </div>
-                        ))}
-                    </div>
-
-                    <div ref={sentinelRef} className="h-1 w-full" />
-                    <div className="flex items-center justify-center py-6">
-                        {isFetchingNextPage ? (
-                            <span className="text-sm text-text/50 animate-pulse">
-                                Loading more properties...
-                            </span>
-                        ) : hasNextPage ? (
-                            <button
-                                onClick={() => fetchNextPage()}
-                                className="btn rounded-full bg-pale px-6 text-text"
-                            >
-                                Load more
+            {/* desktop: filters in a sidebar beside the results */}
+            <div className="md:flex md:items-start">
+                <FilterSidebar />
+                <div className="min-w-0 flex-1 md:pt-6">
+                    {isLoading || isRefreshing ? (
+                        <div className="py-4">
+                            <ListStackSkeleton rows={3} className="space-y-5 post-grid" />
+                        </div>
+                    ) : isError ? (
+                        <div className="p-4 text-center text-red-500">
+                            Failed to load properties: {(error as Error)?.message}
+                            <button className="btn bg-pale w-full text-text rounded-full mt-2" onClick={() => refetch()}>
+                                Retry
                             </button>
-                        ) : (
-                            <span className="text-sm text-text/50">
-                                You've reached the end.
-                            </span>
-                        )}
-                    </div>
-                </>
-            )}
+                        </div>
+                    ) : posts.length === 0 ? (
+                        // <div className="p-4 text-center">No properties found.</div>
+                        <Empty type="posts" title="No properties found" />
+                    ) : (
+                        <>
+                            <div className="flex flex-col gap-2 post-grid">
+                                {posts.map((item, index) => (
+                                    <div key={`${item.source ?? "backend"}-${item.ID ?? index}`}>
+                                        <Post {...(item as PostI)} hideAvailability />
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div ref={sentinelRef} className="h-1 w-full" />
+                            <div className="flex items-center justify-center py-6">
+                                {isFetchingNextPage ? (
+                                    <span className="text-sm text-text/50 animate-pulse">
+                                        Loading more properties...
+                                    </span>
+                                ) : hasNextPage ? (
+                                    <button
+                                        onClick={() => fetchNextPage()}
+                                        className="btn rounded-full bg-pale px-6 text-text"
+                                    >
+                                        Load more
+                                    </button>
+                                ) : (
+                                    <span className="text-sm text-text/50">
+                                        You've reached the end.
+                                    </span>
+                                )}
+                            </div>
+                        </>
+                    )}
+
+
+                </div>
+            </div>
 
             <FAB onClick={() => navigate(`/map`)} />
             {/* <FAB2 onClick={() => navigate(`/chat-filter`)} /> */}

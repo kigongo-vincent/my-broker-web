@@ -91,7 +91,7 @@ const Profile = () => {
             e.preventDefault()
             navigate(`/chat/${u?.ID || u.ID}`, { state: { user: u } })
         } else {
-            LoginPrompt("direct messages")
+            LoginPrompt("direct messages", { path: `/chat/${u?.ID}` })
         }
 
     }
@@ -121,7 +121,7 @@ const Profile = () => {
     const isOwner = profileSource === "backend" && getUser()?.ID == Number(id)
 
     return (
-        <div ref={scrollRef} className=' overflow-auto h-screen pb-20'>
+        <div ref={scrollRef} className=' overflow-auto h-screen pb-12'>
             <Header
                 back
                 title={'Profile'}
@@ -162,7 +162,7 @@ const Profile = () => {
                                 <Empty type='posts' />
                             ) : (
                                 <FlexRender
-                                    className="gap-10"
+                                    className="gap-6 post-grid"
                                     items={account?.posts || []}
                                     render={(item, index) => <Post {...(item as PostI)} key={index} />}
                                 />

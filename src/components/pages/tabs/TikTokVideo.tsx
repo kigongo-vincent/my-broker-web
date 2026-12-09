@@ -117,6 +117,10 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
+  // What the person chose. The player is told this on every ready / play,
+  // because the `muted=1` URL flag is only a hint: once the page has had a
+  // user gesture the embed may start with sound while the icon says muted.
+  const mutedRef = useRef(true);
   const [shouldLoad, setShouldLoad] = useState(false);
   const safeUrl = getSafeTikTokVideoUrl(url);
   const videoId = safeUrl?.match(/\/video\/(\d+)(?:\/|$)/)?.[1];
@@ -127,6 +131,8 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
       "*"
     );
   };
+
+  const applyMute = () => postToPlayer(mutedRef.current ? "mute" : "unMute");
 
   const setPlayback = (command: "play" | "pause") => {
     setIsPlaying(command === "play");
@@ -205,6 +211,9 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
     pendingCommand.current = null;
     setHasStarted(false);
     setIsPlaying(false);
+    // default is muted: a reloaded player never comes back with sound
+    mutedRef.current = true;
+    setIsMuted(true);
   };
 
   // Player -> host messages
@@ -224,6 +233,7 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
 
       if (type === "onPlayerReady") {
         playerReady.current = true;
+        applyMute();
         const command = pendingCommand.current;
         if (command) {
           postToPlayer(command);
@@ -238,6 +248,8 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
           // Playing means the stream is actually flowing: free the boot
           // slot so the next card can start loading.
           finishBoot();
+          // never let playback start with a different mute state than shown
+          applyMute();
           // The URL autoplays on load. If the card is off screen, stop it
           // right away (it stays warm and buffered) and keep the skeleton
           // up until it is actually seen.
@@ -254,7 +266,9 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
           pendingCommand.current = null;
         }
       } else if (type === "onMute") {
-        setIsMuted(Boolean(value));
+        // The player can only be (un)muted through our button, so if it
+        // reports something else it changed on its own: put it back.
+        if (Boolean(value) !== mutedRef.current) applyMute();
       } else if (type === "onPlayerError") {
         finishBoot();
         // Autoplay blocked by the browser: reveal the player so the person
@@ -339,8 +353,9 @@ const TikTokVideo = ({ url, poster, title = "TikTok property video" }: Props) =>
 
   const toggleMute = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    postToPlayer(isMuted ? "unMute" : "mute");
-    setIsMuted(!isMuted);
+    mutedRef.current = !mutedRef.current;
+    setIsMuted(mutedRef.current);
+    applyMute();
   };
 
   if (!videoId) {

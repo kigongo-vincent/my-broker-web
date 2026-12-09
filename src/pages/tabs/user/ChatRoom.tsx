@@ -1,16 +1,16 @@
 import { formatAmount, formatLocation, User } from "../../../components/pages/tabs/Post"
 // import BGL from "../../../assets/light.png"
-const BGL = "https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png"
 // import BGD from "../../../assets/dark.png"
-const BGD = "https://camo.githubusercontent.com/c42c83df2fd1e442ef1e0ed69cc20d21f65308fc2f0dca2a8035360738d49c8c/68747470733a2f2f7765622e77686174736170702e636f6d2f696d672f62672d636861742d74696c652d6461726b5f61346265353132653731393562366237333364393131306234303866303735642e706e67"
-import useSystemTheme from "../../../hooks/theme"
-import { Activity, useCallback, useEffect, useMemo, useRef, useState } from "react"
+/** chat background, also used behind the desktop Messages empty state */
+import { Activity, RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Sheet from "../../../components/base/Sheet"
 import Lineicons from "@lineiconshq/react-lineicons"
 import { ArrowLeftOutlined, CheckSolid, HandTakingUserSolid, MenuMeatballs1Solid, Trash3Solid, User4Solid, XmarkSolid } from "@lineiconshq/free-icons"
 import { UserI, useUserStore } from "../../../store/auth"
 import FlexRender from "../../../components/base/FlexRender"
 import { PaperAirplaneIcon } from "@heroicons/react/20/solid"
-import { useLocation, useNavigate, useParams } from "react-router"
+import { Navigate, useLocation, useNavigate, useParams } from "react-router"
+import { useIsDesktop } from "../../../hooks/media"
 import { ChatMessageI, ChatRoomI } from "../../../hooks/chats"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import PostComponent from "../../../components/pages/tabs/Post"
@@ -19,7 +19,6 @@ import { useAppStore } from "../../../store/app"
 import Loader from "../../../components/base/Loader"
 // import { BottomSheet } from "react-spring-bottom-sheet"
 import { ChatSkeleton } from "../../../components/base/PageSkeleton"
-import Modal from "../../../components/base/Modal"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -223,7 +222,7 @@ const Message = ({ senderId, Attachment, text, CreatedAt, post, isRead }: Partia
 
     return (
         <>
-            <div className={`bg-pale ${mine && "  flex flex-col gap-1.5  self-end"} p-6 py-4 rounded-xl ${"max-w-[80%] w-max"}  `}>
+            <div className={`flex w-max max-w-[80%] flex-col gap-1 rounded-2xl px-4 py-2.5 md:max-w-[65%] ${mine ? "self-end rounded-br-md bg-primary text-white" : "self-start rounded-bl-md bg-elevated text-text"}`}>
                 <span>{text}</span>
 
                 {Attachment && (
@@ -231,7 +230,7 @@ const Message = ({ senderId, Attachment, text, CreatedAt, post, isRead }: Partia
                         <img src={Attachment} className="rounded-3xl mt-4" alt="" />
                     </div>
                 )}
-                <div className="mt-3 text-sm opacity-50 flex items-center gap-1 ">
+                <div className={`flex items-center gap-1 self-end text-xs ${mine ? "text-white/75" : "text-text/50"}`}>
                     {CreatedAt ? new Date(CreatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
                     <div className="flex items-center">
                         <Lineicons icon={CheckSolid} size={16} />
@@ -259,15 +258,17 @@ interface ChatHeaderProps {
     partnerId: number
     onBack: () => void
     onOpenMenu: () => void
+    /** the ⋮ button; the actions menu anchors to it on desktop */
+    menuRef?: RefObject<HTMLButtonElement | null>
 }
 
-const ChatHeader = ({ partnerName, partnerPhoto, partnerLastSeen, onBack, onOpenMenu, partnerId }: ChatHeaderProps) => {
+const ChatHeader = ({ partnerName, partnerPhoto, partnerLastSeen, onBack, onOpenMenu, partnerId, menuRef }: ChatHeaderProps) => {
 
     return (
         <div className="w-full">
-            <div className="flex w-full bg-paper border-b border-text/10 dark:bg-paper/80 backdrop-blur-lg px-6  items-center justify-between">
+            <div className="flex w-full items-center justify-between border-b border-text/10 bg-paper/80 px-6 backdrop-blur-lg md:h-[var(--header-h)]">
                 <div className="flex items-center ">
-                    <button onClick={onBack} className="btn pl-0">
+                    <button onClick={onBack} className="btn pl-0 md:hidden">
                         <Lineicons icon={ArrowLeftOutlined} />
                     </button>
                     <User
@@ -279,7 +280,7 @@ const ChatHeader = ({ partnerName, partnerPhoto, partnerLastSeen, onBack, onOpen
                     />
                 </div>
 
-                <button onClick={onOpenMenu} className="h-12 w-12 flex items-center justify-center">
+                <button ref={menuRef} onClick={onOpenMenu} aria-label="Chat options" className="h-12 w-12 flex items-center justify-center rounded-full hover:bg-pale">
                     <Lineicons icon={MenuMeatballs1Solid} className="transform rotate-z-[90deg]" />
                 </button>
             </div>
@@ -374,13 +375,14 @@ interface UserActionsMenuProps {
     RoomID: number
     onClose: () => void
     onViewProfile: () => void
+    anchorRef?: RefObject<HTMLButtonElement | null>
 }
 
 interface UserReport {
     ReporteeID: number
 }
 
-const UserActionsMenu = ({ RoomID, open, onClose, onViewProfile }: UserActionsMenuProps) => {
+const UserActionsMenu = ({ RoomID, open, onClose, onViewProfile, anchorRef }: UserActionsMenuProps) => {
     const [loading, setLoading] = useState(false)
     const { setError, setSuccess } = useAppStore()
     const navigate = useNavigate()
@@ -426,9 +428,9 @@ const UserActionsMenu = ({ RoomID, open, onClose, onViewProfile }: UserActionsMe
     }
 
     return (
-        // <BottomSheet open={open} className="" onDismiss={onClose}>
-        <Modal open={open} onClose={onClose}>
-            <div className="flex flex-col gap-4 py-10">
+        // desktop: popover under the ⋮ button; phones: bottom sheet (see Sheet)
+        <Sheet open={open} onDismiss={onClose} anchorRef={anchorRef}>
+            <div className="flex flex-col gap-4 px-2 py-6 md:gap-0 md:p-0">
                 <button onClick={onViewProfile} className="btn justify-start active:bg-text/10 w-full">
                     <Lineicons icon={User4Solid} />
                     View profile
@@ -452,7 +454,7 @@ const UserActionsMenu = ({ RoomID, open, onClose, onViewProfile }: UserActionsMe
                     </Loader>
                 </button>
             </div>
-        </Modal>
+        </Sheet>
     )
 }
 
@@ -473,15 +475,22 @@ const UserActionsMenu = ({ RoomID, open, onClose, onViewProfile }: UserActionsMe
 //   composer's height ever changes (larger device, safe-area insets, etc).
 // ---------------------------------------------------------------------------
 
-const ChatRoom = () => {
-    const { theme } = useSystemTheme()
+interface ChatRoomProps {
+    /** desktop Messages page passes the open chat; otherwise it comes from /chat/:id */
+    roomId?: string
+    /** rendered inside the Messages page (fills its pane instead of the screen) */
+    embedded?: boolean
+}
+
+const ChatRoom = ({ roomId, embedded }: ChatRoomProps = {}) => {
     const [draft, setDraft] = useState("")
     const [showUserMenu, setShowMenu] = useState<boolean>(false)
-    const bg = theme == "dark" ? BGD : BGL
+    const menuRef = useRef<HTMLButtonElement>(null)
     const navigate = useNavigate()
     const { user } = useUserStore()
     const ParsedUser = user as UserI
-    const { id } = useParams<{ id: string }>()
+    const params = useParams<{ id: string }>()
+    const id = roomId ?? params.id
     const { state } = useLocation()
     const { roomQuery, sendMutation } = useChatRoomData(id, ParsedUser)
     const parsedState = (state as { user: UserI })
@@ -530,8 +539,8 @@ const ChatRoom = () => {
     }
 
     return (
-        <div className="relative overflow-hidden flex flex-col h-[100dvh]">
-            <img src={bg} className="absolute h-full w-full object-cover" alt="" />
+        <div className={`relative flex flex-col overflow-hidden bg-paper ${embedded ? "h-full" : "h-[100dvh]"}`}>
+            <div aria-hidden="true" className="chat-wallpaper absolute inset-0" />
 
             {/* Header: normal flex child, reserves its own space. */}
             <div className="relative z-20 shrink-0">
@@ -542,6 +551,7 @@ const ChatRoom = () => {
                     partnerLastSeen={partner?.lastSeen}
                     onBack={() => navigate(-1)}
                     onOpenMenu={() => setShowMenu(true)}
+                    menuRef={menuRef}
                 />
             </div>
 
@@ -549,7 +559,7 @@ const ChatRoom = () => {
                 flex-1 + min-h-0 lets this flex child actually shrink to fit
                 the remaining space and become scrollable, instead of growing
                 past the viewport and pushing a second scrollbar onto the page. */}
-            <div className="relative flex-1 min-h-0 overflow-y-auto dark:bg-paper/90">
+            <div className="relative flex-1 min-h-0 overflow-y-auto">
                 <MessageList messages={messages} />
             </div>
 
@@ -586,6 +596,7 @@ const ChatRoom = () => {
             </div>
 
             <UserActionsMenu
+                anchorRef={menuRef}
                 open={showUserMenu}
                 RoomID={roomQuery?.data?.data?.ID || 0}
                 onClose={() => setShowMenu(false)}
@@ -593,6 +604,14 @@ const ChatRoom = () => {
             />
         </div>
     )
+}
+
+/* /chat/:id — on desktop, chats live inside the Messages page (WhatsApp style) */
+export const ChatRoute = () => {
+    const isDesktop = useIsDesktop()
+    const { id } = useParams<{ id: string }>()
+    if (isDesktop && id) return <Navigate to={`/tabs/user/chat?c=${id}`} replace />
+    return <ChatRoom />
 }
 
 export default ChatRoom

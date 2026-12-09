@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import AppRouter from "./routes/Index"
 import { useAppStore } from "./store/app"
-import { BottomSheet, BottomSheetRef } from 'react-spring-bottom-sheet'
-import 'react-spring-bottom-sheet/dist/style.css'
+import Sheet from "./components/base/Sheet"
 import SmoothScrollProvider from "./utils/scroll"
 import { useLocation, useNavigate } from "react-router"
 import Modal from "./components/base/Modal"
@@ -13,19 +12,34 @@ import { useUserStore } from "./store/auth"
 import Lineicons from "@lineiconshq/react-lineicons"
 import { CloudCheckCircleSolid } from "@lineiconshq/free-icons"
 import { useGlobalKeyboardDismiss } from "./hooks/input"
+import DesktopSidebar from "./components/base/DesktopSidebar"
+import { loginUrl } from "./utils/authRedirect"
+
+// Full-screen pages with their own photo backdrop (no sidebar)
+const isStandalonePage = (path: string) =>
+  path.startsWith("/auth") || path.startsWith("/terms") || path.startsWith("/privacy-policy")
+
+// How wide the page area may grow on desktop, per route
+const WIDE_PATHS = ["/tabs/user/favourites", "/search", "/profile"]
+const pageWidth = (path: string): "full" | "wide" | "medium" | "narrow" => {
+  if (path.startsWith("/map") || isStandalonePage(path)) return "full"
+  if (path === "/" || path === "/tabs/user" || path === "/tabs/user/") return "wide"
+  if (WIDE_PATHS.some((p) => path.startsWith(p))) return "wide"
+  if (path.startsWith("/post")) return "wide"
+  return "narrow"
+}
 
 export const RModal = () => {
   const { RootBottomContent, setRootBottomContent } = useAppStore()
-  const sheetRef = useRef<BottomSheetRef | null>(null)
   const navigate = useNavigate()
   return (
-    <BottomSheet open={Boolean(RootBottomContent?.title)} onDismiss={() => setRootBottomContent(undefined)} ref={sheetRef} className="z-000">
-      <div className="py-10 px-4  flex justify-around  flex-col gap-4">
+    <Sheet open={Boolean(RootBottomContent?.title)} onDismiss={() => setRootBottomContent(undefined)} className="z-000">
+      <div className="py-6 px-4  flex justify-around  flex-col gap-4">
         <p className="text-lg font-semibold">{RootBottomContent?.title}</p>
         <p className="text-text/60 -mt-3">{RootBottomContent?.body}</p>
-        <button onClick={() => { setRootBottomContent(undefined); navigate("/auth") }} className="btn outline-0 bg-primary text-white w-full rounded-full">{RootBottomContent?.action?.title}</button>
+        <button onClick={() => { const intent = RootBottomContent?.intent; setRootBottomContent(undefined); navigate(loginUrl(intent)) }} className="btn outline-0 bg-primary text-white w-full rounded-full">{RootBottomContent?.action?.title}</button>
       </div>
-    </BottomSheet>
+    </Sheet>
   )
 }
 
@@ -80,14 +94,20 @@ const App = () => {
   }
 
   // onboarding sheet visibility (single source of truth)
-  const showOnboarding = !completeOnBoarding && token != ""
+  // waits until the person has left the sign-in / setup screens
+  const showOnboarding = !completeOnBoarding && token != "" && !isStandalonePage(pathname)
 
   // only show the install sheet when no other sheet is on screen
   const installEnabled = !showOnboarding && !RootBottomContent?.title
 
   return (
     <>
-      <div className="sm:hidden">
+      {/* app shell: full screen on phones; sidebar + page area on desktop */}
+      <div className="app-shell">
+        {!isStandalonePage(pathname) && <DesktopSidebar />}
+
+        <div className="app-main">
+        <div className="app-page" data-width={pageWidth(pathname)}>
         <SmoothScrollProvider >
           <AppRouter />
         </SmoothScrollProvider>
@@ -111,34 +131,32 @@ const App = () => {
 
           <p className="text-text/70 mt-2">{success?.body}</p>
         </Modal>
-      </div>
-
-      {/* desktop disclaimer  */}
-      <div className="hidden sm:flex  flex-col items-center justify-center h-screen">
-        <h3 className="text-[24px] mt-2">Desktop detected</h3>
+        </div>
+        </div>
       </div>
 
       {/* onboarding intent sheet */}
-      <BottomSheet
+      <Sheet
         open={showOnboarding}
         onDismiss={() => { }}
+        dismissible={false}
       >
         {stage === "intent" ? (
-          <div className="py-10 px-4 min-h-[26vh text-center flex justify-around flex-col gap-4">
+          <div className="py-6 px-4 min-h-[26vh] text-center flex justify-around flex-col gap-4">
             <h3 className="text-xl font-semibold">Are you looking for a rental?</h3>
             <p className="text-text/60 leading-7"></p>
             <button onClick={handleLookingForRental} className="btn outline-0 bg-primary text-white w-full rounded-full">Yes, find a rental</button>
             <button onClick={handleNotInterested} className="btn outline-0 bg-pale w-full rounded-full">Not interested</button>
           </div>
         ) : (
-          <div className="py-10 px-4 min-h-[26vh] flex justify-around flex-col gap-4">
+          <div className="py-6 px-4 min-h-[26vh] flex justify-around flex-col gap-4">
             <h3 className="text-xl font-semibold">Would you like to upload a listing instead?</h3>
             <p className="text-text/60 leading-7"></p>
             <button onClick={handleWantsToUpload} className="btn outline-0 bg-primary text-white w-full rounded-full">Yes, upload a listing</button>
             <button onClick={handleNoUpload} className="btn outline-0 bg-pale w-full rounded-full">No thanks</button>
           </div>
         )}
-      </BottomSheet>
+      </Sheet>
 
       {/* install sheet (shown after onboarding, only if not installed) */}
       <InstallSheet enabled={installEnabled} />

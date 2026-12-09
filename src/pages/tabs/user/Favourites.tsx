@@ -29,9 +29,9 @@ const Favourites = () => {
 
     return (
         <div>
-            <div className="h-22"></div>
-            {isLoading ? <ListStackSkeleton rows={2} /> :
-                <FlexRender className={`gap-10 ${posts?.length == 0 || posts == null && "px-4"}`} items={posts || []} render={(item, index) => <Post {...(item as PostI)} key={index} />} />
+            <div className="h-22 md:hidden"></div>
+            {isLoading ? <ListStackSkeleton rows={3} className="post-grid" /> :
+                <FlexRender className={`gap-6 post-grid ${posts?.length == 0 || posts == null && "px-4"}`} items={posts || []} render={(item, index) => <Post {...(item as PostI)} key={index} />} />
             }
             <Modal open={er != ""} onClose={() => setEr("")}>
                 <p className="text-danger text-2xl font-semibold">error</p>

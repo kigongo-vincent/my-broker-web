@@ -3,8 +3,12 @@ import AuthSplash from "../pages/auth/Index"
 import PhoneAuth from "../pages/auth/PhoneAuth"
 import NotFound from "../pages/NotFound"
 import Google from "../pages/auth/Google"
+import { useEffect } from "react"
+import { captureRedirectParam } from "../utils/authRedirect"
 
-const auth = () => {
+const Auth = () => {
+    // deep links / AuthProtector send ?redirect=<path>; keep it across steps
+    useEffect(() => { captureRedirectParam() }, [])
     return (
         <Routes>
             <Route path="/" Component={AuthSplash} />
@@ -16,4 +20,4 @@ const auth = () => {
     )
 }
 
-export default auth
+export default Auth

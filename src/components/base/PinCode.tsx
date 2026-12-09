@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { useKeyboardKeypad } from "../../hooks/keypad";
 
 export interface PinInputProps {
     value?: string;
@@ -33,10 +34,12 @@ export function PinInput({
         }
     };
 
+    useKeyboardKeypad(handleKeypadPress, !disabled)
+
     const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "⌫",];
 
     return (
-        <div className="flex flex-col items-center gap-6 p-6 bg-pale rounded-2xl w-full  ">
+        <div className="flex flex-col items-center gap-4 p-6 bg-pale rounded-2xl w-full  ">
             {/* Display Area */}
             <div className="flex gap-2">
                 {[...Array(maxLength)].map((_, i) => (
@@ -50,8 +53,10 @@ export function PinInput({
                 ))}
             </div>
 
-            {/* Keypad */}
-            <div className="grid grid-cols-3 gap-3 w-full">
+            <p className="hidden md:block -mt-2 text-sm text-text/60">Type your pin on the keyboard</p>
+
+            {/* Keypad (desktop types on the keyboard instead) */}
+            <div className="grid grid-cols-3 gap-3 w-full md:hidden">
                 {keys.map((key) => (
                     <button
                         key={key}

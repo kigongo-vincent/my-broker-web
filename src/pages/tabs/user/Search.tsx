@@ -4,6 +4,8 @@ import Post, { PostI } from "../../../components/pages/tabs/Post"
 import { useInfinitePosts } from "../../../hooks/posts"
 import { ListStackSkeleton } from "../../../components/base/PageSkeleton"
 import Header from "../../../components/pages/tabs/Header"
+import YouMayAlsoLike from "../../../components/pages/details/YouMayAlsoLike"
+import FilterSidebar from "../../../components/pages/tabs/home/FilterSidebar"
 
 const LIMIT = 3
 const PREFETCH_THRESHOLD = 3
@@ -61,12 +63,15 @@ const Search = () => {
     return (
         <div className="overflow-auto h-screen ">
             <Header back title="search" caption={isLoading ? "Searching..." : `${totalMatches} match${totalMatches === 1 ? "" : "es"} found`} />
-            <div className="px-4">
+            <div className="px-4 md:px-8">
                 <br />
                 <p>Search results for <b className="text-primary">"{query}"</b></p>
             </div>
 
-            <div className=" w-full h-full">
+            {/* desktop: filters in a sidebar beside the results */}
+            <div className="md:flex md:items-start">
+            <FilterSidebar />
+            <div className="min-w-0 flex-1 w-full h-full">
                 {/* <FlexRender
                     row
                     className="flex-row my-4 gap-2"
@@ -84,7 +89,7 @@ const Search = () => {
 
                 {isLoading ? (
                     <div className="py-4">
-                        <ListStackSkeleton rows={3} className="space-y-8" />
+                        <ListStackSkeleton rows={3} className="space-y-5 post-grid" />
                     </div>
                 ) : isError ? (
                     <div className="p-4 text-center text-red-500">
@@ -97,7 +102,7 @@ const Search = () => {
                     <div className="p-4 text-center">No matches found for "{query}".</div>
                 ) : (
                     <>
-                        <div className="flex flex-col gap-10">
+                        <div className="flex flex-col gap-6 post-grid">
                             {posts.map((item, index) => (
                                 <div key={(item as any).ID || index}>
                                     <Post {...(item as PostI)} />
@@ -121,6 +126,18 @@ const Search = () => {
                         </div>
                     </>
                 )}
+
+                {/* once the results run out (or there were none), keep going
+                    with listings like the top result */}
+                {!isLoading && !isError && (posts.length === 0 || !hasNextPage) && (
+                    <YouMayAlsoLike
+                        basePost={posts[0] ?? {}}
+                        exclude={posts}
+                        caption={posts.length ? "More places like your top result" : "Popular places you might like instead"}
+                        className="mt-4 md:px-8"
+                    />
+                )}
+            </div>
             </div>
 
         </div>

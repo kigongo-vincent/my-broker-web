@@ -4,7 +4,9 @@ import { ReactNode, useMemo, useState } from "react"
 import FlexRender from "../../../components/base/FlexRender"
 import { BaseI, useUserStore, } from "../../../store/auth"
 import { Link } from "react-router"
-import { BottomSheet } from "react-spring-bottom-sheet"
+import Sheet from "../../../components/base/Sheet"
+import SettingsPane, { SETTINGS_ITEMS } from "../../../components/pages/settings/SettingsPane"
+import { useIsDesktop } from "../../../hooks/media"
 
 
 export interface SettingComponentI extends BaseI {
@@ -92,23 +94,45 @@ const Settings = () => {
     ], [])
 
     const { logout } = useUserStore()
+    const isDesktop = useIsDesktop()
+
+    // desktop: settings list on the left, an overview on the right
+    if (isDesktop) {
+        return (
+            <SettingsPane title="Settings overview">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                    {SETTINGS_ITEMS.map((item) => (
+                        <Link key={item.path} to={item.path} className="flex items-start gap-4 rounded-2xl bg-pale p-5 transition-colors hover:bg-text/5">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-paper text-primary">
+                                <Lineicons icon={item.icon} size={22} />
+                            </span>
+                            <span>
+                                <span className="block font-semibold">{item.title}</span>
+                                <span className="mt-1 block text-sm text-text/60">{item.caption}</span>
+                            </span>
+                        </Link>
+                    ))}
+                </div>
+            </SettingsPane>
+        )
+    }
 
     return (
         <div className="">
-            <div className="h-24"></div>
+            <div className="h-24 md:hidden"></div>
             <FlexRender className="gap-2  bg-pale py-6 rounded-xl" items={settings} render={(item, index) => <SettingComponent {...item} key={index} />} />
 
             {/* logout  */}
-            <BottomSheet open={showLogoutModal} onDismiss={() => setShowlogoutModal(false)}>
+            <Sheet open={showLogoutModal} onDismiss={() => setShowlogoutModal(false)}>
 
-                <div className="py-10 px-4">
+                <div className="py-6 px-4">
                     <p className="text-xl flex items-center  mb-1 gap-2 font-semibold">
                         Logout confirmation</p>
                     <p className="text-text/70">
                         Are you sure you want to logout</p>
                     <div className="flex mt-4 gap-2"><button onClick={() => setShowlogoutModal(false)} className="btn border border-text/10 flex-1">cancel</button><button onClick={() => { logout() }} className="btn flex-1 bg-primary text-white">confirm</button></div>
                 </div>
-            </BottomSheet>
+            </Sheet>
         </div>
     )
 }

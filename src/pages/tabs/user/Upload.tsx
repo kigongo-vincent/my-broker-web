@@ -1,7 +1,9 @@
 
 import { GallerySolid, MapMarker5Solid, Trash3Solid, XmarkSolid } from "@lineiconshq/free-icons";
 import Lineicons from "@lineiconshq/react-lineicons";
-import { HTMLAttributes, ReactNode, useMemo, useState, useRef, useEffect, useCallback } from "react";
+import { HTMLAttributes, ReactNode, useMemo, useState, useRef, useEffect, useCallback, createContext, useContext } from "react";
+import { useIsDesktop } from "../../../hooks/media";
+import { ArrowUpTrayIcon, CameraIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { useNavigate } from "react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import Cropper from "react-easy-crop";
@@ -199,6 +201,14 @@ const LinearProgress = ({ value }: { value: number }) => {
     );
 };
 
+/* Desktop: the photos panel shown beside every step + where we are in the flow */
+interface UploadLayoutCtx {
+    aside?: ReactNode;
+    step: number;
+    total: number;
+}
+const UploadLayoutContext = createContext<UploadLayoutCtx>({ step: 1, total: 8 });
+
 export const Shell = ({
     onBack,
     onNext,
@@ -210,6 +220,60 @@ export const Shell = ({
     showProgressBar,
     isEditing,
 }: ShellProps) => {
+    const isDesktop = useIsDesktop();
+    const { aside, step, total } = useContext(UploadLayoutContext);
+
+    // Desktop: photos stay visible on the left, the step's form on the right,
+    // with Back / Next at the bottom of the form column (not across the screen)
+    if (isDesktop) {
+        return (
+            <>
+                <Header
+                    back
+                    title={isEditing ? "Edit Listing" : "List a property"}
+                    caption={isEditing ? "update your property details" : "post your property now"}
+                />
+                <div className="grid h-[calc(100dvh-var(--header-h))] grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-6 px-8 xl:gap-10">
+                    <aside className="min-h-0 overflow-y-auto py-8">{aside}</aside>
+                    <section className="flex min-h-0 flex-col">
+                        <div className="flex items-center gap-3 pt-8">
+                            <span className="text-xs font-medium uppercase tracking-wider text-text/50">Step {step} of {total}</span>
+                            <div className="flex flex-1 gap-1.5">
+                                {Array.from({ length: total }, (_, i) => (
+                                    <span key={i} className={`h-1 flex-1 rounded-full ${i < step ? "bg-primary" : "bg-text/10"}`} />
+                                ))}
+                            </div>
+                        </div>
+                        <div className={`min-h-0 flex-1 overflow-y-auto py-6 ${className ?? ""}`}>{children}</div>
+                        <div className="flex flex-col gap-3 border-t border-text/10 py-5">
+                            {showProgressBar && (
+                                <div className="w-full">
+                                    <LinearProgress value={globalProgress ?? 0} />
+                                    <p className="mt-1 text-xs text-text/50">
+                                        {globalProgress && globalProgress > 0 ? `Uploading photos… ${globalProgress}%` : "Uploading photos…"}
+                                    </p>
+                                </div>
+                            )}
+                            <div className="flex items-center justify-between">
+                                {onBack ? (
+                                    <button type="button" onClick={() => onBack?.()} className="btn rounded-full bg-pale">Back</button>
+                                ) : <div />}
+                                <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => onNext?.()}
+                                    className="btn min-w-40 rounded-full bg-primary text-white disabled:opacity-50"
+                                >
+                                    {nextText || (!onBack ? "Confirm" : "Next")}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </>
+        );
+    }
+
     return (
         <>
             <Header
@@ -387,6 +451,17 @@ const Upload = () => {
     );
 
     const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+    // several photos picked / dropped at once are cropped one after another
+    const [cropQueue, setCropQueue] = useState<string[]>([]);
+    useEffect(() => {
+        if (imageToCrop || cropQueue.length === 0) return;
+        setImageToCrop(cropQueue[0]);
+        setCropQueue((q) => q.slice(1));
+    }, [imageToCrop, cropQueue]);
+    // desktop: files first; the webcam only starts if the person asks for it
+    const isDesktop = useIsDesktop();
+    const [cameraOn, setCameraOn] = useState(false);
+    const [dragging, setDragging] = useState(false);
     const [crop, setCrop] = useState({ x: 0, y: 0 });
     const [zoom, setZoom] = useState(1);
     const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
@@ -617,6 +692,7 @@ const Upload = () => {
 
         const syncStartStream = async () => {
             if (currentStepID !== 1 || document.hidden) return;
+            if (isDesktop && !cameraOn) return;
 
             if (videoRef.current) {
                 videoRef.current.srcObject = null;
@@ -743,7 +819,7 @@ const Upload = () => {
         // cameraStatus is SET by this effect (loading/ready/denied) — it must never
         // be a dependency here, or every status change re-triggers the whole effect,
         // tearing down the stream mid-flight and looping forever (black screen).
-    }, [currentStepID]);
+    }, [currentStepID, isDesktop, cameraOn]);
 
 
     const capturePhotoFromCamera = () => {
@@ -774,6 +850,25 @@ const Upload = () => {
             }
         } catch (e) {
             console.error("File choice engine mapping failure:", e);
+        }
+    };
+
+    // desktop drop zone / multi-select: every image goes through the 4:3 crop in turn
+    const addFiles = useCallback((files: File[]) => {
+        const images = files.filter((f) => f.type.startsWith("image/"));
+        images.forEach((file) => {
+            const reader = new FileReader();
+            reader.onload = () => setCropQueue((q) => [...q, reader.result as string]);
+            reader.readAsDataURL(file);
+        });
+    }, []);
+
+    const pickFilesDesktop = async () => {
+        try {
+            const files = await openFilePicker({ accept: "image/*", multiple: true });
+            if (files?.length) addFiles(files);
+        } catch (e) {
+            console.error("File picker failed:", e);
         }
     };
 
@@ -966,6 +1061,147 @@ const Upload = () => {
 
     const monthsPadOptions = ["2", "3", "4", "other"] as const;
 
+    const cropOverlay = (
+        <AnimatePresence>
+            {imageToCrop && (
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 bg-black z-50 flex flex-col"
+                >
+                    <div className="relative flex-1 bg-neutral-900">
+                        <Cropper
+                            image={imageToCrop}
+                            crop={crop}
+                            zoom={zoom}
+                            aspect={4 / 3}
+                            onCropChange={setCrop}
+                            onCropComplete={onCropComplete}
+                            onZoomChange={setZoom}
+                        />
+                    </div>
+                    <div className="p-6 bg-neutral-950 flex justify-between gap-4">
+                        <button
+                            type="button"
+                            onClick={() => setImageToCrop(null)}
+                            className="w-1/2 py-3 bg-white/10 text-white rounded-full text-sm"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={saveCroppedPhoto}
+                            className="w-1/2 py-3 bg-primary text-white rounded-full text-sm font-medium"
+                        >
+                            Crop & Save
+                        </button>
+                    </div>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+
+    const totalPhotos = existingAssets.length + previewUrls.length;
+
+    // desktop: photos grid shown beside every step (first photo = cover)
+    const photosPanel = (
+        <div className="flex flex-col gap-4">
+            <div>
+                <p className="text-lg font-semibold">Photos</p>
+                <p className="text-sm text-text/60">
+                    {totalPhotos ? `${totalPhotos} added · the first one is the cover` : "Add at least one photo of the property"}
+                </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                {existingAssets.map((asset, index) => (
+                    <div key={`existing-${index}`} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-pale">
+                        <img src={asset.url} alt="" className="h-full w-full object-cover" />
+                        <button type="button" aria-label="Remove photo" onClick={() => setExistingAssets((p) => p.filter((_, i) => i !== index))} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100">
+                            <XMarkIcon className="h-4 w-4" />
+                        </button>
+                    </div>
+                ))}
+                {previewUrls.map((url, index) => (
+                    <div key={index} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-pale">
+                        <img src={url} alt="" className="h-full w-full object-cover" />
+                        {index === 0 && existingAssets.length === 0 && (
+                            <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white">Cover</span>
+                        )}
+                        <button type="button" aria-label="Remove photo" onClick={() => setSelectedFiles((p) => p.filter((_, i) => i !== index))} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100">
+                            <XMarkIcon className="h-4 w-4" />
+                        </button>
+                    </div>
+                ))}
+                <button type="button" onClick={pickFilesDesktop} className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-text/20 text-sm text-text/60 transition hover:border-primary hover:text-primary">
+                    <ArrowUpTrayIcon className="h-6 w-6" />
+                    Add photos
+                </button>
+            </div>
+        </div>
+    );
+
+    // desktop step 1: drop zone + file picker first, camera as an option
+    const desktopPhotoStep = (
+        <>
+            <Header back title={isEditing ? "Edit Listing" : "List a property"} caption="start with photos of the place" />
+            <div className="grid h-[calc(100dvh-var(--header-h))] grid-cols-2 gap-6 px-8 xl:gap-10">
+                <div className="flex min-h-0 flex-col gap-4 py-8">
+                    {cameraOn ? (
+                        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-neutral-950">
+                            <video ref={videoRef} autoPlay playsInline muted className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${cameraStatus === "ready" ? "opacity-100" : "opacity-0"}`} />
+                            {cameraStatus !== "ready" && (
+                                <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/70">
+                                    {cameraStatus === "loading" ? "Connecting to your camera…" : "Camera access was denied or the camera is in use by another app."}
+                                </p>
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 bg-gradient-to-t from-black/70 to-transparent p-5">
+                                <button type="button" onClick={() => setCameraOn(false)} className="rounded-full bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/25">Close camera</button>
+                                <span className="rounded-full border-2 border-white p-1">
+                                    <button type="button" aria-label="Take photo" disabled={cameraStatus !== "ready"} onClick={capturePhotoFromCamera} className="block h-12 w-12 rounded-full bg-white disabled:opacity-40" />
+                                </span>
+                            </div>
+                        </div>
+                    ) : (
+                        <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={pickFilesDesktop}
+                            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && pickFilesDesktop()}
+                            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                            onDragLeave={() => setDragging(false)}
+                            onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)); }}
+                            className={`flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition ${dragging ? "border-primary bg-primary/5" : "border-text/20 hover:border-primary/60"}`}
+                        >
+                            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-pale text-primary">
+                                <ArrowUpTrayIcon className="h-8 w-8" />
+                            </span>
+                            <p className="text-lg font-semibold">Drag photos here</p>
+                            <p className="text-sm text-text/60">or <span className="font-medium text-primary underline underline-offset-4">browse your files</span> · JPG, PNG or WebP</p>
+                        </div>
+                    )}
+                    {!cameraOn && (
+                        <button type="button" onClick={() => setCameraOn(true)} className="flex items-center justify-center gap-2 self-center rounded-full px-4 py-2 text-sm text-text/70 hover:bg-pale hover:text-text">
+                            <CameraIcon className="h-5 w-5" />
+                            Use your camera instead
+                        </button>
+                    )}
+                </div>
+
+                <section className="flex min-h-0 flex-col">
+                    <div className="min-h-0 flex-1 overflow-y-auto py-8">{photosPanel}</div>
+                    <div className="flex items-center justify-between border-t border-text/10 py-5">
+                        <button type="button" onClick={() => navigate(-1)} className="btn rounded-full bg-pale">Cancel</button>
+                        <button type="button" disabled={totalPhotos === 0} onClick={goToStep2} className="btn min-w-40 rounded-full bg-primary text-white disabled:opacity-50">
+                            Continue{totalPhotos ? ` (${totalPhotos})` : ""}
+                        </button>
+                    </div>
+                </section>
+            </div>
+            {cropOverlay}
+        </>
+    );
+
     const cameraStep = (
         <div className="h-screen relative bg-neutral-950 overflow-hidden">
             {/* Video always renders so videoRef.current is never null */}
@@ -1024,7 +1260,7 @@ const Upload = () => {
             )}
 
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent flex flex-col justify-end z-10">
-                <div className="flex flex-col gap-6 items-center fixed w-full text-white bottom-0 p-6 backdrop-blur-sm bg-black/40">
+                <div className="flex flex-col gap-4 items-center fixed w-full text-white bottom-0 p-6 backdrop-blur-sm bg-black/40">
                     <div className="flex items-center w-full justify-around">
                         <button
                             type="button"
@@ -1069,50 +1305,14 @@ const Upload = () => {
                 </div>
             </div>
 
-            <AnimatePresence>
-                {imageToCrop && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 bg-black z-50 flex flex-col"
-                    >
-                        <div className="relative flex-1 bg-neutral-900">
-                            <Cropper
-                                image={imageToCrop}
-                                crop={crop}
-                                zoom={zoom}
-                                aspect={4 / 3}
-                                onCropChange={setCrop}
-                                onCropComplete={onCropComplete}
-                                onZoomChange={setZoom}
-                            />
-                        </div>
-                        <div className="p-6 bg-neutral-950 flex justify-between gap-4">
-                            <button
-                                type="button"
-                                onClick={() => setImageToCrop(null)}
-                                className="w-1/2 py-3 bg-white/10 text-white rounded-full text-sm"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="button"
-                                onClick={saveCroppedPhoto}
-                                className="w-1/2 py-3 bg-primary text-white rounded-full text-sm font-medium"
-                            >
-                                Crop & Save
-                            </button>
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            {cropOverlay}
         </div>
     );
 
     return (
+        <UploadLayoutContext.Provider value={{ aside: photosPanel, step: currentStepID, total: 8 }}>
         <>
-            {currentStepID === 1 && cameraStep}
+            {currentStepID === 1 && (isDesktop ? desktopPhotoStep : cameraStep)}
 
             {currentStepID === 2 && (
                 <Shell
@@ -1244,7 +1444,7 @@ const Upload = () => {
                     <div>
                         <p className="text-xl font-semibold">Bedrooms, Bathrooms & Toilets</p>
 
-                        <div className="flex flex-col gap-6 mt-6">
+                        <div className="flex flex-col gap-4 mt-6">
                             {(["bedrooms", "bathrooms", "toilets"] as const).map((field) => (
                                 <div key={field}>
                                     <span className="text-sm capitalize">{field}</span>
@@ -1356,7 +1556,7 @@ const Upload = () => {
                                                     : [...p.amenities, a.label],
                                             }))
                                         }
-                                        className={`flex px-4 py-10 rounded-xl bg-pale flex-col items-center justify-center cursor-pointer border-2 ${isSelected ? "border-primary/40 bg-primary/5" : "border-transparent"
+                                        className={`flex px-4 py-6 rounded-xl bg-pale flex-col items-center justify-center cursor-pointer border-2 ${isSelected ? "border-primary/40 bg-primary/5" : "border-transparent"
                                             }`}
                                     >
                                         <img src={a.icon} className="h-20 object-contain" alt="" />
@@ -1433,7 +1633,7 @@ const Upload = () => {
                     onNext={handleFinalSubmit}
                     nextText={
                         uploading ? <div className="flex items-center gap-4">
-                            <div className="border border-text animate-ping rounded-full h-4 w-4"></div>
+                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></div>
                             <span className="animate-pulse">{isEditing ? "saving..." : "almost done..."}</span>
                         </div> : isUploadingImages ? "Finishing upload..." : isEditing ? "Save Changes" : "Publish Post"
                     }
@@ -1488,6 +1688,7 @@ const Upload = () => {
                 <p className="text-text/50 text-sm mt-1">Is the price layout of this property negotiable?</p>
             </Modal>
         </>
+        </UploadLayoutContext.Provider>
     );
 };
 

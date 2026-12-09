@@ -6,10 +6,42 @@ html {
   /* font-family: "Google Sans", sans-serif; */
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
-  font-size: 3.8vw;
+  /* scales with phone width, capped so tablets/desktops get normal text */
+  font-size: min(3.8vw, 16px);
   line-height: 1.6;
   color: var(--color-text);
   font-weight: 400;
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop type & spacing scale (md and up, applies app-wide)          */
+/* Mobile values are tuned for thumbs on a ~400px screen. On desktop:   */
+/*  - root size grows with the screen (15px tablet -> 17px large),      */
+/*    so every rem-based font size scales with it                       */
+/*  - Tailwind's --spacing unit (all padding / margin / gap / sizes /   */
+/*    leading-N) is ~12% tighter: denser layouts, less dead space       */
+/*  - calmer line height for reading on wide lines                      */
+/* ------------------------------------------------------------------ */
+@media (min-width: 768px) {
+  html {
+    font-size: clamp(15px, 0.4vw + 10.5px, 17px);
+    line-height: 1.5;
+  }
+
+  :root {
+    --spacing: 0.22rem;
+  }
+
+  h1,
+  h2,
+  h3 {
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
 }
 
 :root {
@@ -54,6 +86,11 @@ body,
   --color-pale: #f8f8f8;
   --color-primary: #d5a97d;
   --color-danger: #d30000;
+  /* desktop top bars (sidebar logo row, page headers) share this height so
+     their content and divider lines line up across the screen */
+  --header-h: 4.5rem;
+  /* raised surfaces (popovers, dialogs): must stand out from the page in both themes */
+  --color-elevated: #ffffff;
   --base-font: 0.86vw;
   /* Minimum comfortable line rhythm for body copy (matches legacy * rule). */
   --base-line-height: calc(var(--base-font) * 1.8);
@@ -76,7 +113,94 @@ body,
   /* scroll-behavior: smooth; */
 }
 
+/* ------------------------------------------------------------------ */
+/* Desktop / tablet shell (md and up)                                  */
+/*   .app-shell  sidebar + main area                                   */
+/*   .app-main   everything right of the sidebar                       */
+/*   .app-page   centred page; its max width depends on the route      */
+/* ------------------------------------------------------------------ */
+.app-shell,
+.app-main,
+.app-page {
+  height: 100%;
+  width: 100%;
+}
+
 @media (min-width: 768px) {
+  /* one flat background on desktop, no tinted area around the page */
+  body,
+  .app-shell {
+    background: var(--color-paper);
+  }
+
+  .app-shell {
+    display: flex;
+  }
+
+  .app-main {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* every page uses Home's shell: sidebar + full-width page area */
+  .app-page {
+    position: relative;
+    margin-inline: auto;
+    overflow: hidden;
+    max-width: none;
+    background: var(--color-paper);
+    /* Makes `position: fixed` children (headers, action bars, overlays)
+       position against this page instead of the whole window. */
+    transform: translateZ(0);
+  }
+
+
+  /* Listing feeds become a card grid */
+  .post-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding-inline: 2rem;
+  }
+
+  /* the grid gap handles spacing; stacked-list margins would misalign rows */
+  .post-grid > * {
+    margin: 0 !important;
+  }
+
+  /* Compact menu rows inside desktop popovers (see Sheet.tsx) */
+  .popover .btn {
+    width: 100%;
+    height: 2.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.5rem;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    font-size: 0.95rem;
+  }
+
+  .popover .btn:hover {
+    background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  }
+
+  .popover .btn svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  button,
+  [role="button"],
+  a {
+    cursor: pointer;
+  }
+}
+
+/* desktop: 3 posts per row (2 on tablets, see above) */
+@media (min-width: 1024px) {
+  .post-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* vw-only is tiny on narrow viewports; desktop keeps 0.86vw above. */
@@ -112,6 +236,7 @@ button:active {
   --color-primary: var(--color-primary);
   --base-font: var(--base-font);
   --color-danger: var(--color-danger);
+  --color-elevated: var(--color-elevated);
 }
 
 /* @media (prefers-color-scheme: dark) { */
@@ -133,6 +258,7 @@ button:active {
     --color-primary: #5979f7;
     --color-paper: #0d121b;
     --color-pale: #101723;
+    --color-elevated: #1e2738;
     /* --color-text: #d1d4e2; */
     --color-text: #d7e4ff;
   }
@@ -146,27 +272,232 @@ button:active {
   } */
 }
 
+/* Explicit choice from the theme toggle (store/theme.ts). Same palettes as
+   the system light / dark themes above, so toggling looks identical to what
+   the OS setting would give. */
 :root[data-theme="light"] {
+  color-scheme: light;
   --color-dark: #0b0e12;
   --color-text: #0b0e12ea;
-  --color-pale: #edf1f3;
+  --color-pale: #f8f8f8;
   --color-paper: #ffffff;
-  /* --color-primary: #ba9835; */
+  --color-elevated: #ffffff;
   --color-primary: #d5a97d;
   --color-danger: #d30000;
 }
 
 :root[data-theme="dark"] {
-  --color-dark: #2b2b2e;
-  --color-text: #d8d8df;
-  /* --color-text: #d7e4ff; */
-  --color-pale: #202022;
-  --color-paper: #171718;
-  /* --color-primary: #ba9835af; */
-  --color-primary: #d5a97d;
-  --color-danger: #be3636;
+  color-scheme: dark;
+  --color-dark: #0b0e12;
+  --color-text: #d7e4ff;
+  --color-pale: #101723;
+  --color-paper: #0d121b;
+  --color-elevated: #1e2738;
+  --color-primary: #5979f7;
+  --color-danger: #e4385d;
 }
 
 ::-webkit-scrollbar {
   display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Liquid glass (auth screens)                                         */
+/* ------------------------------------------------------------------ */
+
+/* Inside .glass-scope the theme colours become white-on-glass, so shared
+   components (phone input, pin pad) read correctly over the photo in
+   light and dark mode. Portalled modals are outside and keep the theme. */
+.glass-scope {
+  --color-text: #ffffff;
+  --color-pale: rgba(255, 255, 255, 0.12);
+  --color-paper: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.liquid-glass {
+  /* dark tint underneath keeps contrast over the bright sky */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.09) 100%),
+    rgba(8, 14, 26, 0.42);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 40px 80px -24px rgba(0, 0, 0, 0.65);
+}
+
+.liquid-glass input::placeholder,
+.liquid-glass textarea::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* more opaque glass for long reading (legal pages) */
+.liquid-glass--solid {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.06) 100%),
+    rgba(8, 14, 26, 0.66);
+}
+
+/* blinking text cursor for the keypad-driven inputs (phone number) */
+/* soft fade like a native caret; stays solid for the first ~0.5s after a keystroke */
+@keyframes caret-blink {
+  0%, 45% { opacity: 1; }
+  60%, 85% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+.caret-blink {
+  animation: caret-blink 1.1s ease-in-out infinite;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-primary) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret-blink {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Stacking order                                                      */
+/*   page bars (headers, action bars)   <= 50                          */
+/*   bottom sheets (react-spring)          95                          */
+/*   dialogs / popovers / modals          100                          */
+/*   dropdowns opened from inside them    110                          */
+/* The sheet library defaults to z-index 3, which left fixed headers   */
+/* sitting above its backdrop.                                         */
+/* ------------------------------------------------------------------ */
+[data-rsbs-overlay],
+[data-rsbs-backdrop],
+[data-rsbs-root]::after {
+  z-index: 95 !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Light mode is flat: no shadows anywhere                             */
+/* Applies when the OS is light (and no dark override) or when light    */
+/* is chosen with the theme toggle. All Tailwind shadow-* utilities     */
+/* feed --tw-shadow, so neutralising it covers the whole app; focus     */
+/* rings use separate variables and stay. Raised surfaces are kept      */
+/* apart from the page by colour and backdrops instead.                 */
+/* ------------------------------------------------------------------ */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) *,
+  :root:not([data-theme="dark"]) *::before,
+  :root:not([data-theme="dark"]) *::after {
+    --tw-shadow: 0 0 #0000 !important;
+  }
+
+  :root:not([data-theme="dark"]) .shadow-custom,
+  :root:not([data-theme="dark"]) [data-rsbs-overlay] {
+    box-shadow: none !important;
+  }
+
+  /* without a shadow a white popover would vanish on a white page */
+  :root:not([data-theme="dark"]) .popover-backdrop {
+    background: rgba(11, 14, 18, 0.06);
+  }
+}
+
+:root[data-theme="light"] *,
+:root[data-theme="light"] *::before,
+:root[data-theme="light"] *::after {
+  --tw-shadow: 0 0 #0000 !important;
+}
+
+:root[data-theme="light"] .shadow-custom,
+:root[data-theme="light"] [data-rsbs-overlay] {
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] .popover-backdrop {
+  background: rgba(11, 14, 18, 0.06);
+}
+
+/* Pages rendered inside the desktop Settings pane bring their own mobile
+   header; the pane already shows the shared header, so hide theirs. */
+@media (min-width: 768px) {
+  .settings-pane .app-header,
+  .settings-pane .app-header-spacer {
+    display: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop shape language: 4px corners everywhere (phones unchanged)    */
+/* All Tailwind radius tokens become 4px, and so do "pill" elements.    */
+/* Avatars, images and spinners keep their circle so they still read   */
+/* as avatars / spinners.                                               */
+/* ------------------------------------------------------------------ */
+@media (min-width: 768px) {
+  :root {
+    --radius-xs: 4px;
+    --radius-sm: 4px;
+    --radius-md: 4px;
+    --radius-lg: 4px;
+    --radius-xl: 4px;
+    --radius-2xl: 4px;
+    --radius-3xl: 4px;
+    --radius-4xl: 4px;
+  }
+
+  .rounded-full:not([data-avatar]):not(img):not(video):not(.animate-spin),
+  .liquid-glass {
+    border-radius: 4px;
+  }
+
+  /* no overly long buttons on wide desktop panes */
+  .btn {
+    max-width: 22rem;
+  }
+
+  .liquid-glass .btn,
+  [role="dialog"] .btn,
+  .popover .btn {
+    max-width: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Chat wallpaper: our own rental-themed doodle pattern                 */
+/* (src/assets/chat-pattern.svg used as a mask), tinted from the theme: */
+/* warm cream + tan doodles in light, deep blue + soft blue in dark.    */
+/* ------------------------------------------------------------------ */
+.chat-wallpaper {
+  background-color: color-mix(in srgb, var(--color-primary) 7%, var(--color-paper));
+}
+
+.chat-wallpaper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
+  -webkit-mask-image: url("./assets/chat-pattern.svg");
+  mask-image: url("./assets/chat-pattern.svg");
+  -webkit-mask-size: 320px 320px;
+  mask-size: 320px 320px;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+}
+
+/* Dark mode: doodles sit just above the background in a neutral tone
+   (derived from the surface / text colours, not the primary colour). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .chat-wallpaper {
+    background-color: var(--color-paper);
+  }
+
+  :root:not([data-theme="light"]) .chat-wallpaper::before {
+    background-color: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
+}
+
+:root[data-theme="dark"] .chat-wallpaper {
+  background-color: var(--color-paper);
+}
+
+:root[data-theme="dark"] .chat-wallpaper::before {
+  background-color: color-mix(in srgb, var(--color-text) 8%, transparent);
 }

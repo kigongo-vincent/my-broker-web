@@ -1,5 +1,5 @@
-import { BottomSheet } from "react-spring-bottom-sheet";
-import "react-spring-bottom-sheet/dist/style.css";
+import Sheet from "./Sheet";
+import { useIsDesktop } from "../../hooks/media";
 import { useAppStore } from "../../store/app";
 import { useInstall } from "../../hooks/install";
 
@@ -7,7 +7,8 @@ const InstallSheet = ({ enabled = true }: { enabled?: boolean }) => {
     const { showInstall, setShowInstall } = useAppStore();
     const { installed, canPrompt, iosHint, install } = useInstall();
 
-    const open = enabled && showInstall && !installed && (canPrompt || iosHint);
+    const isDesktop = useIsDesktop();
+    const open = !isDesktop && enabled && showInstall && !installed && (canPrompt || iosHint);
 
     const close = () => setShowInstall(false);
 
@@ -17,8 +18,8 @@ const InstallSheet = ({ enabled = true }: { enabled?: boolean }) => {
     };
 
     return (
-        <BottomSheet className="sm:hidden" open={open} onDismiss={close}>
-            <div className="py-10 px-4 flex flex-col gap-4 sm:hidden">
+        <Sheet open={open} onDismiss={close}>
+            <div className="py-6 px-4 flex flex-col gap-4">
                 <h3 className="text-xl font-semibold">Install My Broker</h3>
 
                 {canPrompt ? (
@@ -53,7 +54,7 @@ const InstallSheet = ({ enabled = true }: { enabled?: boolean }) => {
                     Not now
                 </button>
             </div>
-        </BottomSheet>
+        </Sheet>
     );
 };
 

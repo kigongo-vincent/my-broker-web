@@ -20,13 +20,16 @@ import trashIcon from "../../../assets/upload/trash.webp";
 import { useAppStore } from "../../../store/app"
 import Loader from "../../../components/base/Loader"
 import { DeleteReq, Put } from "../../../../api"
-import { BottomSheet } from "react-spring-bottom-sheet"
+import Sheet from "../../../components/base/Sheet"
 import { PostSkeleton } from "../../../components/base/PageSkeleton"
 import { Bed, Toilet, Bathtub } from "@phosphor-icons/react"
 import { LazyLoadImage } from "react-lazy-load-image-component"
 import "react-lazy-load-image-component/src/effects/blur.css"
 
 import TikTokVideo, { getSafeTikTokVideoUrl } from "../../../components/pages/tabs/TikTokVideo"
+import PostDetailsDesktop, { PostDetailsDesktopSkeleton } from "../../../components/pages/details/PostDetailsDesktop"
+import { useIsDesktop } from "../../../hooks/media"
+import YouMayAlsoLike from "../../../components/pages/details/YouMayAlsoLike"
 
 interface IconI {
     url: string;
@@ -143,9 +146,9 @@ const PostDetails = () => {
         UserID !== undefined &&
         UserID === PostAuthorID, [post, UserID, PostAuthorID])
 
-    const sheetRef = useRef(null)
     const [activeIndex, setActiveIndex] = useState(0)
     const { LoginPrompt } = useAppStore()
+    const isDesktop = useIsDesktop()
     const scrollRef = useRef<HTMLDivElement>(null)
     const handleScroll = () => {
         const el = scrollRef.current
@@ -191,6 +194,7 @@ const PostDetails = () => {
         : "";
 
     if (isLoading) {
+        if (isDesktop) return <PostDetailsDesktopSkeleton />
         return (
             <>
                 <Header back noMargin />
@@ -231,6 +235,34 @@ const PostDetails = () => {
         window.location.href = `tel:${phone}`
     }
 
+    const imageViewer = (
+        <Modal position="right" className="relative" open={image?.length != 0} onClose={() => setImage("")}>
+            <img onClick={() => setImage("")} src={image} className="absolute left-0 top-0 h-full object-contain object-center w-full " />
+        </Modal>
+    )
+
+    // desktop: gallery + two column listing layout
+    if (isDesktop) {
+        return (
+            <>
+                <PostDetailsDesktop
+                    post={post}
+                    media={mediaAssets}
+                    amenities={ammenities}
+                    isOwner={IsOwner}
+                    isAuthenticated={isAuthenticated}
+                    theme={theme}
+                    ownerActions={<PostAuthorActions {...post} />}
+                    tikTokWhatsAppHref={tikTokWhatsAppHref}
+                    tikTokContactDisabled={tikTokContactDisabled}
+                    onContactOwner={handleContactOwner}
+                    onOpenImage={setImage}
+                />
+                {imageViewer}
+            </>
+        )
+    }
+
     return (
         // Screen is a column: header (9vh) / scrolling content / action bar.
         // Only the middle section scrolls, so the header and bar never move.
@@ -240,14 +272,14 @@ const PostDetails = () => {
             </div>
 
             <div className="relative min-h-0 flex-1">
-                <Activity mode={showMaP ? "hidden" : "visible"}>
-                    <button onClick={() => setShowMap(true)} className="absolute z-10 border text-sm font-medium border-text/10 flex items-center px-4 py-1 max-w-max left-1/2 top-4 -translate-x-1/2 rounded-full bg-white text-black shadow-md">
-                        <img src={GoogleLogo} className="h-8 w-8" alt="" />
-                        <span>directions </span>
-                    </button>
-                </Activity>
-
-                <div className="h-full overflow-y-auto overscroll-contain">
+                <div className="relative h-full overflow-y-auto overscroll-contain">
+                    {/* scrolls with the photos instead of floating over the page */}
+                    <Activity mode={showMaP ? "hidden" : "visible"}>
+                        <button onClick={() => setShowMap(true)} className="absolute z-10 border text-sm font-medium border-text/10 flex items-center px-4 py-1 max-w-max left-1/2 top-4 -translate-x-1/2 rounded-full bg-white text-black shadow-md">
+                            <img src={GoogleLogo} className="h-8 w-8" alt="" />
+                            <span>directions </span>
+                        </button>
+                    </Activity>
 
                     {/* assets */}
                     <div
@@ -412,7 +444,7 @@ const PostDetails = () => {
                                 <br />
                                 <div className="grid gap-4 grid-cols-2">
                                     {ammenities?.map(a => (
-                                        <div key={a.label} className={`flex px-4 py-10 rounded-xl bg-pale flex-col items-center justify-center ${a.selected && "border border-primary/20 bg-primary/2"}`}>
+                                        <div key={a.label} className={`flex px-4 py-6 rounded-xl bg-pale flex-col items-center justify-center ${a.selected && "border border-primary/20 bg-primary/2"}`}>
                                             {a.icon && <img src={a.icon} className="h-20 object-contain" alt="" />}
                                             <p className="mt-6">{a.label}</p>
                                         </div>
@@ -422,6 +454,8 @@ const PostDetails = () => {
                         )}
 
                     </div>
+
+                    <YouMayAlsoLike basePost={post} className="mt-4 pb-6" />
                 </div>
             </div>
 
@@ -491,7 +525,7 @@ const PostDetails = () => {
                                     <span>contact owner</span>
                                 </button>
                             }
-                            <button onClick={() => isAuthenticated ? navigate("/chat/" + post?.authorId) : LoginPrompt("messages")} className="btn rounded-full flex-1 bg-primary text-white">
+                            <button onClick={() => isAuthenticated ? navigate("/chat/" + post?.authorId) : LoginPrompt("messages", { path: "/chat/" + post?.authorId })} className="btn rounded-full flex-1 bg-primary text-white">
                                 <Lineicons icon={ChatBubble2Solid} />
                                 <span>chat in app</span>
                             </button>
@@ -499,15 +533,13 @@ const PostDetails = () => {
                 }
             </div>
 
-            <BottomSheet open={showMaP} onDismiss={() => setShowMap(false)} ref={sheetRef} className="z-000">
-                <div className="h-[70vh]">
+            <Sheet open={showMaP} onDismiss={() => setShowMap(false)} className="z-000" size="lg">
+                <div className="h-[70vh] md:-mx-4 md:pt-14">
                     <MapComponent provider="leaflet" defaultCenter={{ lat: post?.location?.cordinates?.lat || 0.3476, lng: post?.location?.cordinates?.lon || 32.5825 }} theme={theme?.toUpperCase() as ColorScheme} />
                 </div>
-            </BottomSheet>
+            </Sheet>
 
-            <Modal position="right" className="relative" open={image?.length != 0} onClose={() => setImage("")}>
-                <img onClick={() => setImage("")} src={image} className="absolute left-0 top-0 h-full object-contain object-center w-full " />
-            </Modal>
+            {imageViewer}
         </div>
     )
 }

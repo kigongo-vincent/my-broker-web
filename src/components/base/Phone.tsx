@@ -5,6 +5,7 @@
  * and formatting all happen internally.
  */
 
+import { useKeyboardKeypad } from "../../hooks/keypad";
 import { AngleDoubleDownSolid, CheckSolid, Search1Solid } from "@lineiconshq/free-icons";
 import Lineicons from "@lineiconshq/react-lineicons";
 import React, {
@@ -15,6 +16,7 @@ import React, {
     useCallback,
     forwardRef,
 } from "react";
+import { createPortal } from "react-dom";
 
 /* ------------------------------------------------------------------------------------------
  * 1. Base types — extend these, don't rewrite them
@@ -131,17 +133,41 @@ function buildPhoneString(country: Country, national: string): string {
     return digits ? `+${country.dialCode}${digits}` : "";
 }
 
-function useOutsideClick<T extends HTMLElement>(onOutside: () => void) {
+function useOutsideClick<T extends HTMLElement>(
+    onOutside: () => void,
+    // extra element that counts as "inside" (e.g. a dropdown portalled to <body>)
+    ignore?: React.RefObject<HTMLElement | null>
+) {
     const ref = useRef<T>(null);
     useEffect(() => {
         function handler(e: MouseEvent) {
-            if (ref.current && !ref.current.contains(e.target as Node)) onOutside();
+            const target = e.target as Node;
+            if (ignore?.current?.contains(target)) return;
+            if (ref.current && !ref.current.contains(target)) onOutside();
         }
         document.addEventListener("mousedown", handler);
         return () => document.removeEventListener("mousedown", handler);
     }, [onOutside]);
     return ref;
 }
+
+/* Flag image: emoji flags don't render on Windows (they show "UG"), so use
+   flagcdn SVGs and fall back to the emoji only if the image fails. */
+function Flag({ country, className = "" }: { country: Country; className?: string }) {
+    const [failed, setFailed] = useState(false);
+    if (failed) return <span className="leading-none">{country.flag}</span>;
+    return (
+        <img
+            src={`https://flagcdn.com/${country.iso2.toLowerCase()}.svg`}
+            alt=""
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={`h-4 w-6 shrink-0 rounded-[3px] object-cover shadow-[0_0_0_1px_rgba(0,0,0,0.12)] ${className}`}
+        />
+    );
+}
+
+const DROPDOWN_MAX_H = 320; // px
 
 /* ------------------------------------------------------------------------------------------
  * 4. The base component — generic over TCountry, string in/out
@@ -198,10 +224,43 @@ function PhoneInputInner<TCountry extends Country = Country>(
 
     const country = internalCountry;
     const nationalNumber = internalNational;
+    const dropdownRef = useRef<HTMLDivElement>(null);
     const containerRef = useOutsideClick<HTMLDivElement>(() => {
         setOpen(false);
         setQuery("");
-    });
+    }, dropdownRef);
+
+    // The list is portalled to <body> (so cards with overflow, glass panels or
+    // dialogs can't clip it or stack above it) and positioned at the field.
+    const [dropdownPos, setDropdownPos] = useState<React.CSSProperties>({});
+    useEffect(() => {
+        if (!open) return;
+        const place = () => {
+            const r = containerRef.current?.getBoundingClientRect();
+            if (!r) return;
+            const width = Math.max(r.width, 288);
+            const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+            const below = window.innerHeight - r.bottom;
+            setDropdownPos(
+                below >= DROPDOWN_MAX_H + 16 || below >= r.top
+                    ? { top: r.bottom + 6, left, width }
+                    : { bottom: window.innerHeight - r.top + 6, left, width }
+            );
+        };
+        place();
+        const onScroll = (e: Event) => {
+            // scrolling the list itself is fine; scrolling the page closes it
+            if (dropdownRef.current?.contains(e.target as Node)) return;
+            setOpen(false);
+            setQuery("");
+        };
+        window.addEventListener("resize", place);
+        window.addEventListener("scroll", onScroll, true);
+        return () => {
+            window.removeEventListener("resize", place);
+            window.removeEventListener("scroll", onScroll, true);
+        };
+    }, [open, containerRef]);
 
     const searchRef = useRef<HTMLInputElement>(null);
     useEffect(() => {
@@ -261,6 +320,8 @@ function PhoneInputInner<TCountry extends Country = Country>(
         }
     };
 
+    useKeyboardKeypad(handleKeypadPress, !disabled && !open)
+
     const formatNational = (digits: string) => {
         const groups = digits.match(/.{1,3}/g) ?? [];
         return groups.join(" ");
@@ -273,8 +334,9 @@ function PhoneInputInner<TCountry extends Country = Country>(
             <div
                 ref={containerRef}
                 className={[
-                    "relative flex  items-stretch rounded-lg border border-text/10 transition-colors",
-                    error ? "border-red-400 " : "",
+                    "relative flex  items-stretch rounded-lg border transition-[border-color,box-shadow] duration-300",
+                    // always "focused": typing goes straight into this field
+                    error ? "border-red-400 " : disabled ? "border-text/10" : "border-primary/70 ring-4 ring-primary/15",
                     disabled ? "cursor-not-allowed opacity-70" : "",
                 ].join(" ")}
             >
@@ -294,7 +356,7 @@ function PhoneInputInner<TCountry extends Country = Country>(
                         renderTrigger(country)
                     ) : (
                         <>
-                            <span className="text-xl leading-none">{country.flag}</span>
+                            <Flag country={country} />
                             <span className="text-base font-medium">+{country.dialCode}</span>
                         </>
                     )}
@@ -308,12 +370,18 @@ function PhoneInputInner<TCountry extends Country = Country>(
                 <div
                     className={[
                         "flex w-full min-w-0 items-center px-3 py-3  tracking-wide",
-                        nationalNumber ? "" : "text-text/30 text-sm",
-                        disabled ? "cursor-not-allowed" : "",
+                        disabled ? "cursor-not-allowed" : "cursor-text",
                         inputClassName,
                     ].join(" ")}
                 >
-                    {nationalNumber ? formatNational(nationalNumber) : placeholder}
+                    {nationalNumber && <span>{formatNational(nationalNumber)}</span>}
+                    {/* the field is keypad / keyboard driven (no native input), so draw the caret */}
+                    {!disabled && !open && (
+                        // keyed on the value: restarting the animation keeps the caret
+                        // solid while typing and blinking again once you pause
+                        <span key={nationalNumber} aria-hidden="true" className="caret-blink ml-0.5 inline-block h-6 w-[2px] shrink-0 rounded-full bg-primary" />
+                    )}
+                    {!nationalNumber && <span className="ml-1 text-sm text-text/30">{placeholder}</span>}
                 </div>
 
                 {/* hidden field keeps this a real form control for name/id/autoFocus/refs */}
@@ -327,10 +395,12 @@ function PhoneInputInner<TCountry extends Country = Country>(
                     readOnly
                 />
 
-                {open && (
+                {open && createPortal(
                     <div
+                        ref={dropdownRef}
                         role="listbox"
-                        className="absolute left-0 top-[calc(100%+6px)] z-50 max-h-72 w-72 overflow-hidden border border-text/10 bg-pale"
+                        style={dropdownPos}
+                        className="fixed z-[110] overflow-hidden rounded-xl bg-elevated text-text shadow-2xl shadow-black/40"
                     >
                         <div className="flex items-center gap-2 border-b border-text/10 px-3 py-2">
                             <Lineicons icon={Search1Solid} size={14} />
@@ -342,7 +412,7 @@ function PhoneInputInner<TCountry extends Country = Country>(
                                 className="w-full bg-transparent text-sm outline-none"
                             />
                         </div>
-                        <ul className="max-h-56 overflow-y-auto flex flex-col gap-1 py-1">
+                        <ul className="max-h-64 overflow-y-auto overscroll-contain flex flex-col gap-0.5 p-1">
                             {filtered.length === 0 && (
                                 <li className="px-3 py-4 text-center text-sm">No matches</li>
                             )}
@@ -356,20 +426,20 @@ function PhoneInputInner<TCountry extends Country = Country>(
                                             aria-selected={selected}
                                             onClick={() => selectCountry(c)}
                                             className={[
-                                                "flex w-full items-center gap-2.5 px-3 py-2 text-left",
-                                                "hover",
-                                                selected ? "text-primary" : "",
+                                                "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left",
+                                                "hover:bg-text/5",
+                                                selected ? "text-primary font-medium" : "",
                                             ].join(" ")}
                                         >
                                             {renderCountryRow ? (
                                                 renderCountryRow(c, selected)
                                             ) : (
                                                 <>
-                                                    <span className="leading-none">{c.flag}</span>
+                                                    <Flag country={c} />
                                                     <span className="flex-1 truncate">{c.name}</span>
                                                     <span className="text-xs">+{c.dialCode}</span>
                                                     {selected && (
-                                                        <Lineicons icon={CheckSolid} size={14} className="text-indigo-500" />
+                                                        <Lineicons icon={CheckSolid} size={14} className="text-primary" />
                                                     )}
                                                 </>
                                             )}
@@ -378,11 +448,13 @@ function PhoneInputInner<TCountry extends Country = Country>(
                                 );
                             })}
                         </ul>
-                    </div>
+                    </div>,
+                    document.body
                 )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3 w-full mt-3">
+            {/* keypad (desktop types on the keyboard instead) */}
+            <div className="grid grid-cols-3 gap-3 w-full mt-3 md:hidden">
                 {keypadKeys.map((key) => (
                     <button
                         key={key}

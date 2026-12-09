@@ -2,11 +2,14 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { FilterColumn } from "../pages/tabs/user/Filter";
 import { PostI } from "../components/pages/tabs/Post";
+import { AuthIntent, currentPath } from "../utils/authRedirect";
 
 export interface BottomSheetContentI {
   title: string;
   body: string;
   action: { title: string; method: () => void };
+  /** where to return / what to finish after login (see utils/authRedirect) */
+  intent?: AuthIntent;
 }
 
 interface AlertI {
@@ -36,7 +39,7 @@ export interface AppStoreI {
   setFavouritesCount: (c: number) => void;
   RootBottomContent?: BottomSheetContentI;
   setRootBottomContent: (c?: BottomSheetContentI) => void;
-  LoginPrompt: (page: string) => void;
+  LoginPrompt: (page: string, intent?: AuthIntent) => void;
   selectedPost?: PostI;
   setSelectedPost: (p?: PostI) => void;
   updateFilters: (c: FilterColumn[]) => void;
@@ -81,9 +84,11 @@ export const useAppStore = create<AppStoreI>()(
       setShowHomeBadge: () => {
         set({ showHomeBadge: !get()?.showHomeBadge });
       },
-      LoginPrompt: (p) => {
+      LoginPrompt: (p, intent) => {
         set({
           RootBottomContent: {
+            // captured now, while we still know which page the person is on
+            intent: { path: intent?.path ?? currentPath(), action: intent?.action },
             title: "Login is required",
             body: "inorder to acess " + p + " you have to be logged in",
             action: {

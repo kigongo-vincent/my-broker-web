@@ -17,6 +17,12 @@ const SmoothScrollProvider = ({ children }: Props) => {
     const lenisRef = useRef<Lenis | null>(null)
 
     useEffect(() => {
+        // Lenis cancels wheel events to drive the *window* scroll, but the window
+        // never scrolls here (each page has its own scroll container), so on
+        // mouse / trackpad devices it would block scrolling entirely.
+        // Touch devices are unaffected by it, so only run it there.
+        if (window.matchMedia("(pointer: fine)").matches) return
+
         const lenis = new Lenis({
             duration: 1.1,
             easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // ease-out expo, spring-ish feel

@@ -1,8 +1,21 @@
 
-import Logo from "../../components/base/Logo"
+import AuthShell, { glassLink, glassPrimary, glassSecondary } from "../../components/base/AuthShell"
 // import GoogleIcon from "../../assets/google-logo.png"
 import { useNavigate } from "react-router"
 import { PhoneIcon } from "@heroicons/react/24/solid"
+import { useEffect, useRef, useState } from "react"
+import Sheet from "../../components/base/Sheet"
+import { useIsDesktop } from "../../hooks/media"
+import { useUserStore } from "../../store/auth"
+import { finishLogin } from "../../utils/authRedirect"
+import {
+    clearGooglePopup,
+    createGoogleAuthUrl,
+    exchangeGoogleCode,
+    isExpectedState,
+    listenForGoogleResult,
+    openGooglePopup,
+} from "../../utils/googleAuth"
 
 export function GoogleMark() {
     return (
@@ -31,63 +44,145 @@ const Index = () => {
 
     const navigate = useNavigate()
 
+    const isDesktop = useIsDesktop()
+    const { login } = useUserStore()
+
+    // desktop popup flow: "waiting" while the Google window is open,
+    // "exchanging" while we swap the code for a session
+    const [googleStatus, setGoogleStatus] = useState<"idle" | "waiting" | "exchanging">("idle")
+    const [googleError, setGoogleError] = useState("")
+    const popupRef = useRef<Window | null>(null)
+    const urlRef = useRef("")
+
+    useEffect(() => {
+        if (googleStatus !== "waiting") return
+        return listenForGoogleResult(async ({ code, state, error }) => {
+            clearGooglePopup()
+            if (error || !code) {
+                setGoogleStatus("idle")
+                setGoogleError(error === "access_denied" ? "Google sign-in was cancelled." : "Google sign-in didn't complete. Please try again.")
+                return
+            }
+            if (!isExpectedState(state)) {
+                setGoogleStatus("idle")
+                setGoogleError("That sign-in attempt expired. Please try again.")
+                return
+            }
+            setGoogleStatus("exchanging")
+            try {
+                const res = await exchangeGoogleCode({ code, state })
+                if (res.status !== 200 || !res.data?.token) throw new Error(res.msg || "failed")
+                login(res.data)
+                setGoogleStatus("idle")
+                finishLogin(navigate, res.data.user?.ID)
+            } catch {
+                setGoogleStatus("idle")
+                setGoogleError("We couldn't finish signing you in with Google. Please try again.")
+            }
+        })
+    }, [googleStatus, login, navigate])
+
     function handleGoogleLogin() {
-        const state = crypto.randomUUID();
-        sessionStorage.setItem("google_oauth_state", state);
+        setGoogleError("")
+        const { state, url } = createGoogleAuthUrl()
 
-        const params = new URLSearchParams({
-            // client_id: process.me.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID!,
-            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-            // redirect_uri: process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI!, // must equal the backend callback URL, byte-for-byte
-            redirect_uri: import.meta.env.VITE_GOOGLE_REDIRECT_URL,
-            response_type: "code",
-            scope: "openid email profile",
-            state,
-            access_type: "online",
-            prompt: "select_account",
-        });
+        // phones: full-page redirect, back via /auth/google
+        if (!isDesktop) {
+            window.location.href = url
+            return
+        }
 
-        window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+        // desktop: keep the app in place and sign in through a popup
+        const popup = openGooglePopup(url, state)
+        if (!popup) {
+            // popup blocked: fall back to the redirect
+            window.location.href = url
+            return
+        }
+        popupRef.current = popup
+        urlRef.current = url
+        setGoogleStatus("waiting")
+    }
+
+    const reopenPopup = () => {
+        const popup = popupRef.current
+        if (popup && !popup.closed) popup.focus()
+        else handleGoogleLogin()
+    }
+
+    const cancelGoogle = () => {
+        clearGooglePopup()
+        try { popupRef.current?.close() } catch { /* window may already be gone */ }
+        setGoogleStatus("idle")
     }
 
     return (
-        <div className="gap-20  h-[90vh] flex flex-col items-center overflow-hidden justify-around p-4">
-            <div />
+        <AuthShell>
+            <div className="w-full text-center">
+                <h2 className="text-3xl font-semibold tracking-tight">Welcome</h2>
+                <p className="mt-2 text-white/75">Sign in or create an account to continue</p>
+            </div>
 
-            <main className="flex flex-col items-center w-full  justify-center gap-2">
-                <Logo className="h-20" />
-                <h3 className="text-2xl black-ops-one-regular font-bold mb-20">My Broker</h3>
-                <button
-                    onClick={() => navigate("/auth/phone")}
-                    className="btn w-full mb-2  rounded-full text-white bg-primary">
-                    <PhoneIcon className="h-6 w-6" />
-                    <span>
-                        continue with phone number
-                    </span>
+            <div className="mt-4 flex w-full flex-col gap-3">
+                <button onClick={() => navigate("/auth/phone")} className={glassPrimary}>
+                    <PhoneIcon className="h-5 w-5" />
+                    <span>Continue with phone number</span>
                 </button>
-                <button
-                    onClick={handleGoogleLogin}
-                    className="btn w-full mb-2  rounded-full border-text/20 border bg-transparent">
+                <button onClick={handleGoogleLogin} className={glassSecondary}>
                     <GoogleMark />
-                    <span>
-                        continue with google
-                    </span>
+                    <span>Continue with Google</span>
                 </button>
+            </div>
 
-                <button
-                    onClick={() => navigate("/tabs/user")}
-                    className="btn w-full  bg-pale  rounded-full">
-                    {/* <img src={GoogleIcon} className="h-7" alt="" /> */}
-                    <span>skip to rentals</span>
-                </button>
-            </main>
+            <div className="flex w-full items-center gap-3 text-xs uppercase tracking-wider text-white/50">
+                <span className="h-px flex-1 bg-white/20" />
+                or
+                <span className="h-px flex-1 bg-white/20" />
+            </div>
 
+            <button onClick={() => navigate("/tabs/user")} className={glassLink}>
+                Browse rentals without an account
+            </button>
 
-            <footer className="text-sm text-text/50">
-                all rights reserved &copy; {window?.location.host}
-            </footer>
+            {googleError && (
+                <p role="alert" className="w-full rounded-xl bg-red-500/20 px-4 py-3 text-center text-sm text-white">
+                    {googleError}
+                </p>
+            )}
 
-        </div>
+            <p className="mt-2 text-center text-xs leading-relaxed text-white/55">
+                By continuing you agree to our{" "}
+                <button onClick={() => navigate("/terms")} className="underline underline-offset-2 hover:text-white">Terms</button>
+                {" "}and{" "}
+                <button onClick={() => navigate("/privacy-policy")} className="underline underline-offset-2 hover:text-white">Privacy policy</button>.
+            </p>
+
+            {/* desktop: shown while the Google window is open */}
+            <Sheet open={googleStatus !== "idle"} onDismiss={cancelGoogle} dismissible={googleStatus === "waiting"}>
+                <div className="flex flex-col items-center gap-4 px-2 pb-8 pt-8 text-center">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white">
+                        <div className="scale-125"><GoogleMark /></div>
+                    </div>
+                    {googleStatus === "exchanging" ? (
+                        <>
+                            <h3 className="text-xl font-semibold">Signing you in…</h3>
+                            <span className="h-7 w-7 animate-spin rounded-full border-[3px] border-text/20 border-t-primary" />
+                        </>
+                    ) : (
+                        <>
+                            <h3 className="text-xl font-semibold">Continue in the Google window</h3>
+                            <p className="max-w-xs text-text/60">
+                                Choose your Google account in the window that opened. You'll be signed in here automatically.
+                            </p>
+                            <div className="mt-2 flex w-full gap-3">
+                                <button onClick={cancelGoogle} className="btn flex-1 rounded-full bg-pale">Cancel</button>
+                                <button onClick={reopenPopup} className="btn flex-1 rounded-full bg-primary text-white">Show window</button>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </Sheet>
+        </AuthShell>
     )
 }
 

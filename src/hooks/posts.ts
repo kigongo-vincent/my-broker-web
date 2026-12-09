@@ -635,7 +635,7 @@ import imageCompression from "browser-image-compression";
 import { Post } from "../../api";
 import { PostI } from "../components/pages/tabs/Post";
 import { useAppStore } from "../store/app";
-import { feedFactory, type FeedSource } from "../factories/feed";
+import { feedFactory, type FeedFilter, type FeedSource } from "../factories/feed";
 import {
   UploadWorkerDoneMsg,
   UploadWorkerErrorMsg,
@@ -876,6 +876,138 @@ export const useInfinitePosts = ({ limit, search }: UseInfinitePostsParams) => {
         : undefined;
     },
   });
+};
+
+/* ------------------------------------------------------------------ */
+/* "You may also like": paginated listings similar to a given post    */
+/* ------------------------------------------------------------------ */
+
+const PRICE_COLUMN = "(price->>'amount')::numeric";
+const NEARBY_RADIUS_M = 3000;
+
+/**
+ * Filter sets from most to least specific. All use columns both feed
+ * sources support (see scraperFilterOperators in factories/feed.ts).
+ */
+export const buildSimilarTiers = (post?: Partial<PostI>): FeedFilter[][] => {
+  if (!post) return [[]];
+  const type: FeedFilter[] = post.type
+    ? [{ column: "type", operator: "eq", value: post.type }]
+    : [];
+  const amount = Number(post.price?.amount);
+  const price: FeedFilter[] =
+    amount > 0
+      ? [
+          { column: PRICE_COLUMN, operator: "gte", value: Math.round(amount * 0.6) },
+          { column: PRICE_COLUMN, operator: "lte", value: Math.round(amount * 1.5) },
+        ]
+      : [];
+  const lat = post.location?.cordinates?.lat;
+  const lon = post.location?.cordinates?.lon;
+  const nearby: FeedFilter[] =
+    typeof lat === "number" && typeof lon === "number" && !(lat === 0 && lon === 0)
+      ? [{ column: "location", operator: "within_radius", value: { lat, lon, radius: NEARBY_RADIUS_M } }]
+      : [];
+  const bedrooms: FeedFilter[] =
+    Number(post.bedrooms) > 0
+      ? [{ column: "bedrooms", operator: "gte", value: Number(post.bedrooms) }]
+      : [];
+
+  const tiers = [
+    [...type, ...price, ...nearby, ...bedrooms], // close match
+    [...type, ...price], // same kind, same budget, anywhere
+    [...type], // same kind
+    [], // anything, so the section is never empty
+  ];
+  // drop duplicate tiers (e.g. when the post has no location / price)
+  const seen = new Set<string>();
+  return tiers.filter((t) => {
+    const key = JSON.stringify(t);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+const postKey = (p: Partial<PostI>) => `${p.source ?? "backend"}-${p.ID}`;
+
+interface SimilarPageParam {
+  page: number;
+  /** which tier of buildSimilarTiers page 1 settled on */
+  tier?: number;
+  source?: FeedSource;
+}
+
+/**
+ * Infinite, paginated "similar listings" for `post`. Page 1 walks the tiers
+ * until one returns something other than excluded posts; later pages keep
+ * that tier so paging stays consistent. `exclude` = posts already on screen.
+ */
+export const useSimilarPosts = (
+  post: Partial<PostI> | undefined,
+  { limit = 6, exclude = [] as Partial<PostI>[], enabled = true } = {}
+) => {
+  const tiers = useMemo(() => buildSimilarTiers(post), [post]);
+  const excludeKeys = useMemo(() => {
+    const keys = new Set(exclude.map(postKey));
+    if (post?.ID !== undefined) keys.add(postKey(post));
+    return keys;
+  }, [exclude, post]);
+
+  const query = useInfiniteQuery({
+    queryKey: ["posts", "similar", post ? postKey(post) : "none", tiers, limit],
+    enabled,
+    staleTime: 1000 * 60,
+    refetchOnWindowFocus: false,
+    initialPageParam: { page: 1 } as SimilarPageParam,
+    queryFn: async ({ pageParam }) => {
+      if (pageParam.tier !== undefined) {
+        const res = await feedFactory.fetchPage(
+          { page: pageParam.page, limit, filters: tiers[pageParam.tier] },
+          pageParam.source
+        );
+        return { ...res, tier: pageParam.tier };
+      }
+      // first page: loosen the filters until something new comes back
+      let last: Awaited<ReturnType<typeof feedFactory.fetchPage>> | undefined;
+      let lastError: unknown;
+      for (let tier = 0; tier < tiers.length; tier++) {
+        try {
+          const res = await feedFactory.fetchPage({ page: 1, limit, filters: tiers[tier] });
+          last = res;
+          if (res.data.some((p) => !excludeKeys.has(postKey(p)))) return { ...res, tier };
+        } catch (error) {
+          // a source may not support a tier (e.g. no location search); try the next one
+          lastError = error;
+        }
+      }
+      if (last) return { ...last, tier: tiers.length - 1 };
+      throw lastError ?? new Error("No similar listings found.");
+    },
+    getNextPageParam: (lastPage) => {
+      const { page, limit: pageLimit, total } = lastPage.pagination;
+      return page * pageLimit < total
+        ? { page: page + 1, tier: lastPage.tier, source: lastPage.source }
+        : undefined;
+    },
+  });
+
+  // flatten, drop excluded + duplicates (merged sources can overlap)
+  const posts = useMemo(() => {
+    const seen = new Set(excludeKeys);
+    const out: PostI[] = [];
+    query.data?.pages.forEach((page) =>
+      page.data.forEach((p) => {
+        const key = postKey(p);
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(p);
+      })
+    );
+    return out;
+  }, [query.data, excludeKeys]);
+
+  return { ...query, posts };
 };
 
 export const useGeoData = () => {

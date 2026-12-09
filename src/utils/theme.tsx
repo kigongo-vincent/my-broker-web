@@ -1,19 +1,15 @@
-const DARK = "#0d121b";
-const LIGHT = "#ffffff"; // use your light --color-paper; try "#fefefe" if pure white misbehaves
+import { applyTheme, useThemeStore } from "../store/theme";
 
+/*
+ * Applies the saved theme on startup and keeps the browser UI colour
+ * (meta theme-color) in sync when the OS theme changes while the app
+ * follows the system.
+ */
 export function initThemeColor() {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    applyTheme(useThemeStore.getState().pref);
 
-    const apply = () => {
-        let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        if (!meta) {
-            meta = document.createElement("meta");
-            meta.name = "theme-color";
-            document.head.appendChild(meta);
-        }
-        meta.content = mq.matches ? DARK : LIGHT;
-    };
-
-    apply();
-    mq.addEventListener("change", apply);
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        const { pref } = useThemeStore.getState();
+        if (pref === "system") applyTheme("system");
+    });
 }
