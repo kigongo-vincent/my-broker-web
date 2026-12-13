@@ -90,5 +90,5 @@ export default AuthShell
  * versions (solid white primary, translucent secondary).
  */
 export const glassPrimary = "btn w-full rounded-full bg-primary text-white md:bg-white md:font-medium md:text-[#0b1220] md:hover:bg-white/90"
-export const glassSecondary = "btn w-full rounded-full border border-text/20 bg-transparent text-text md:border-white/25 md:bg-white/10 md:text-white md:hover:bg-white/20"
+export const glassSecondary = "btn w-full rounded-full border border-text/20 bg-transparent text-text md:border-white/10 md:bg-white/10 md:text-white md:hover:bg-white/20"
 export const glassLink = "text-text/60 underline-offset-4 hover:underline md:text-white/75 md:hover:text-white"

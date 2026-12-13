@@ -7,7 +7,7 @@ html {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
   /* scales with phone width, capped so tablets/desktops get normal text */
-  font-size: min(3.8vw, 16px);
+  font-size: min(3.6vw, 15px);
   line-height: 1.6;
   color: var(--color-text);
   font-weight: 400;
@@ -16,7 +16,7 @@ html {
 /* ------------------------------------------------------------------ */
 /* Desktop type & spacing scale (md and up, applies app-wide)          */
 /* Mobile values are tuned for thumbs on a ~400px screen. On desktop:   */
-/*  - root size grows with the screen (15px tablet -> 17px large),      */
+/*  - root size grows with the screen                                 */
 /*    so every rem-based font size scales with it                       */
 /*  - Tailwind's --spacing unit (all padding / margin / gap / sizes /   */
 /*    leading-N) is ~12% tighter: denser layouts, less dead space       */
@@ -24,7 +24,7 @@ html {
 /* ------------------------------------------------------------------ */
 @media (min-width: 768px) {
   html {
-    font-size: clamp(15px, 0.4vw + 10.5px, 17px);
+    font-size: clamp(13.5px, 0.25vw + 10.5px, 15px);
     line-height: 1.5;
   }
 
@@ -253,14 +253,14 @@ button:active {
 /* } */
 /* } */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-danger: #e4385d;
-    --color-primary: #5979f7;
-    --color-paper: #0d121b;
-    --color-pale: #101723;
-    --color-elevated: #1e2738;
-    /* --color-text: #d1d4e2; */
+  :root:not([data-theme="light"]) {
+    --color-dark: #0b0e12;
     --color-text: #d7e4ff;
+    --color-pale: #101723;
+    --color-paper: #0d121b;
+    --color-elevated: #1e2738;
+    --color-primary: #5979f7;
+    --color-danger: #e4385d;
   }
 
   /* :root {
@@ -325,10 +325,11 @@ button:active {
     rgba(8, 14, 26, 0.42);
   -webkit-backdrop-filter: blur(30px) saturate(170%);
   backdrop-filter: blur(30px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  /* faint edge: just enough to separate the panel from the photo */
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
     0 40px 80px -24px rgba(0, 0, 0, 0.65);
 }
 
@@ -515,64 +516,5 @@ button:active {
   [role="button"],
   [role="tab"] {
     font-weight: 400;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Desktop-only dark theme: neutral black range (phones keep the navy  */
-/* dark theme). Covers the OS setting and the theme toggle. Primary    */
-/* and danger stay the same so accents keep their contrast.            */
-/* ------------------------------------------------------------------ */
-@media (min-width: 768px) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --color-dark: #000000;
-    --color-paper: #0a0a0a;
-    --color-pale: #141414;
-    --color-elevated: #1c1c1e;
-    /* softer than white: easy on the eyes against black */
-    --color-text: #c9c9cc;
-    /* the brand brown, a touch deeper so it does not glare on black */
-    --color-primary: #c9a27a;
-  }
-}
-
-@media (min-width: 768px) {
-  :root[data-theme="dark"] {
-    --color-dark: #000000;
-    --color-paper: #0a0a0a;
-    --color-pale: #141414;
-    --color-elevated: #1c1c1e;
-    /* softer than white: easy on the eyes against black */
-    --color-text: #c9c9cc;
-    /* the brand brown, a touch deeper so it does not glare on black */
-    --color-primary: #c9a27a;
-  }
-}
-
-/* Desktop dark: text on the brown accent is near-black (white on this brown
-   is ~2:1 and hard to read), and photos / videos are dimmed slightly so
-   they do not glare on the dark page. Blurred loading placeholders keep
-   their own filter. Phones unchanged. */
-@media (min-width: 768px) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .bg-primary.text-white,
-  :root:not([data-theme="light"]) .bg-primary .text-white {
-    color: #141414;
-  }
-
-  :root:not([data-theme="light"]) img:not([class*="blur"]),
-  :root:not([data-theme="light"]) video {
-    filter: brightness(0.85);
-  }
-}
-
-@media (min-width: 768px) {
-  :root[data-theme="dark"] .bg-primary.text-white,
-  :root[data-theme="dark"] .bg-primary .text-white {
-    color: #141414;
-  }
-
-  :root[data-theme="dark"] img:not([class*="blur"]),
-  :root[data-theme="dark"] video {
-    filter: brightness(0.85);
   }
 }

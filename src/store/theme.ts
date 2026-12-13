@@ -10,13 +10,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 export type ThemePref = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
 
-// browser UI colour per theme; desktop dark uses the black range (see index.css)
-const metaColor = (theme: ResolvedTheme) =>
-    theme === "light"
-        ? "#ffffff"
-        : typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches
-            ? "#0a0a0a"
-            : "#0d121b";
+// browser UI colour per theme (matches --color-paper in index.css)
+const metaColor = (theme: ResolvedTheme) => (theme === "light" ? "#ffffff" : "#0d121b");
 
 const systemTheme = (): ResolvedTheme =>
     typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
